@@ -28,3 +28,4 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+- App structure: shared state (active month, imported NF-e in localStorage) lives in src/lib/store.tsx; 2026 history/mock data and rateio math in src/lib/data.ts; NF-e XML parsing is client-side in src/lib/nfe.ts. Why: no backend needed yet; single source for data.

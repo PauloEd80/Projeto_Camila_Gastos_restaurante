@@ -1,23 +1,101 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Wallet, ChefHat, ShoppingBasket, Users } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PageHeader } from "@/components/AppShell";
+import { useApp } from "@/lib/store";
+import { CATEGORIES, HISTORY, MONTHS, brl, costPerMeal, pct } from "@/lib/data";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Dashboard Geral · RefeitórioPro" },
+      { name: "description", content: "Visão executiva dos custos do restaurante corporativo em 2026." },
+      { property: "og:title", content: "Dashboard Geral · RefeitórioPro" },
+      { property: "og:description", content: "Custos mensais, Netfoods vs Mantimentos e categorias de insumo." },
+    ],
+  }),
+  component: Dashboard,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+export const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+const tip = (v: number) => brl(v);
+
+export function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Wallet; label: string; value: string; hint: string }) {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <Card className="shadow-soft">
+      <CardContent className="flex items-start justify-between p-5">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="mt-2 font-display text-2xl font-bold">{value}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+        </div>
+        <div className="grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground"><Icon className="size-5" /></div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Dashboard() {
+  const { month } = useApp();
+  const m = HISTORY[month]!;
+  const total = m.netfoods + m.mantimentos;
+  const barData = HISTORY.slice(0, 10).map((h) => ({ mes: MONTHS[h.month], Netfoods: h.netfoods, Mantimentos: h.mantimentos }));
+  const accN = barData.reduce((s, d) => s + d.Netfoods, 0);
+  const accM = barData.reduce((s, d) => s + d.Mantimentos, 0);
+  const pie = CATEGORIES.map((c) => ({ name: c, value: m.categorias[c] })).filter((d) => d.value > 0);
+
+  return (
+    <>
+      <PageHeader title="Dashboard Geral" subtitle={`Visão executiva · ${MONTHS[month]}/2026`} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi icon={Wallet} label="Custo total do mês" value={brl(total)} hint={total ? "Netfoods + Mantimentos" : "Sem lançamentos no mês"} />
+        <Kpi icon={ChefHat} label="Netfoods" value={brl(m.netfoods)} hint={`${pct(total ? m.netfoods / total : 0)} do total`} />
+        <Kpi icon={ShoppingBasket} label="Mantimentos" value={brl(m.mantimentos)} hint={`${pct(total ? m.mantimentos / total : 0)} do total`} />
+        <Kpi icon={Users} label="Custo colaborador/dia" value={brl(costPerMeal(m))} hint={`${m.colaboradores} colaboradores · ${m.diasUteis} dias úteis`} />
+      </div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-5">
+        <Card className="shadow-soft xl:col-span-3">
+          <CardHeader>
+            <CardTitle className="font-display">Netfoods vs Mantimentos</CardTitle>
+            <CardDescription>Acumulado Jan–Out/2026: Netfoods {brl(accN)} · Mantimentos {brl(accM)}</CardDescription>
+          </CardHeader>
+          <CardContent className="h-80">
+            <ResponsiveContainer>
+              <BarChart data={barData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="mes" stroke="var(--muted-foreground)" fontSize={12} />
+                <YAxis stroke="var(--muted-foreground)" fontSize={12} tickFormatter={(v) => `${v / 1000}k`} />
+                <Tooltip formatter={tip} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }} />
+                <Legend />
+                <Bar dataKey="Netfoods" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Mantimentos" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+        <Card className="shadow-soft xl:col-span-2">
+          <CardHeader>
+            <CardTitle className="font-display">Gastos por categoria</CardTitle>
+            <CardDescription>Distribuição de insumos · {MONTHS[month]}/2026</CardDescription>
+          </CardHeader>
+          <CardContent className="h-80">
+            {pie.length ? (
+              <ResponsiveContainer>
+                <PieChart>
+                  <Pie data={pie} dataKey="value" nameKey="name" innerRadius={60} outerRadius={100} paddingAngle={2}>
+                    {pie.map((_, i) => <Cell key={i} fill={CHART_COLORS[i]} />)}
+                  </Pie>
+                  <Tooltip formatter={(v: number) => `${brl(v)} (${pct(v / total)})`} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="grid h-full place-items-center text-sm text-muted-foreground">Sem dados para este mês.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </>
   );
 }
