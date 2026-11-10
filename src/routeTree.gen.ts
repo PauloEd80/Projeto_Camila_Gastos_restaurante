@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CentrosCustoRouteImport } from './routes/centros-custo'
 import { Route as FornecedoresRouteImport } from './routes/fornecedores'
 import { Route as NfeRouteImport } from './routes/nfe'
+import { Route as PrecosRouteImport } from './routes/precos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const NfeRoute = NfeRouteImport.update({
   path: '/nfe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrecosRoute = PrecosRouteImport.update({
+  id: '/precos',
+  path: '/precos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/centros-custo': typeof CentrosCustoRoute
   '/fornecedores': typeof FornecedoresRoute
   '/nfe': typeof NfeRoute
+  '/precos': typeof PrecosRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/centros-custo': typeof CentrosCustoRoute
   '/fornecedores': typeof FornecedoresRoute
   '/nfe': typeof NfeRoute
+  '/precos': typeof PrecosRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/centros-custo': typeof CentrosCustoRoute
   '/fornecedores': typeof FornecedoresRoute
   '/nfe': typeof NfeRoute
+  '/precos': typeof PrecosRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/centros-custo' | '/fornecedores' | '/nfe'
+  fullPaths: '/' | '/centros-custo' | '/fornecedores' | '/nfe' | '/precos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/centros-custo' | '/fornecedores' | '/nfe'
-  id: '__root__' | '/' | '/centros-custo' | '/fornecedores' | '/nfe'
+  to: '/' | '/centros-custo' | '/fornecedores' | '/nfe' | '/precos'
+  id: '__root__' | '/' | '/centros-custo' | '/fornecedores' | '/nfe' | '/precos'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   CentrosCustoRoute: typeof CentrosCustoRoute
   FornecedoresRoute: typeof FornecedoresRoute
   NfeRoute: typeof NfeRoute
+  PrecosRoute: typeof PrecosRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NfeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/precos': {
+      id: '/precos'
+      path: '/precos'
+      fullPath: '/precos'
+      preLoaderRoute: typeof PrecosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   CentrosCustoRoute: CentrosCustoRoute,
   FornecedoresRoute: FornecedoresRoute,
   NfeRoute: NfeRoute,
+  PrecosRoute: PrecosRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

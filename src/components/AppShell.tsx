@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, FileCode2, Truck, Building2, UtensilsCrossed, CalendarDays } from "lucide-react";
+import { LayoutDashboard, FileCode2, Truck, Building2, UtensilsCrossed, CalendarDays, LineChart } from "lucide-react";
 import type { ReactNode } from "react";
 import { useApp } from "@/lib/store";
 import { MONTHS } from "@/lib/data";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 const items = [
   { title: "Dashboard Geral", url: "/", icon: LayoutDashboard },
   { title: "Leitor de NF-e (XML)", url: "/nfe", icon: FileCode2 },
+  { title: "Auditoria de Preços", url: "/precos", icon: LineChart },
   { title: "Despesas por Fornecedor", url: "/fornecedores", icon: Truck },
   { title: "Centros de Custo & Rateio", url: "/centros-custo", icon: Building2 },
 ] as const;

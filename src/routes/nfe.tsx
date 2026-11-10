@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
 import { Upload, FileText, Trash2, AlertCircle } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from "recharts";
@@ -54,6 +54,12 @@ function NfePage() {
   return (
     <>
       <PageHeader title="Leitor e Análise de NF-e" subtitle="Importe XMLs de notas fiscais eletrônicas — tudo é lido no seu navegador." />
+      {notas.length > 0 && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          As notas importadas alimentam automaticamente a{" "}
+          <Link to="/precos" className="font-medium text-primary underline-offset-4 hover:underline">Auditoria de Preços</Link>, que recalcula as médias dos produtos a cada upload.
+        </p>
+      )}
       <div
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
