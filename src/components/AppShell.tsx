@@ -14,7 +14,7 @@ const items = [
   { title: "Leitor de NF-e (XML)", url: "/nfe", icon: FileCode2 },
   { title: "Auditoria de Preços", url: "/precos", icon: LineChart },
   { title: "Despesas por Fornecedor", url: "/fornecedores", icon: Truck },
-  { title: "Centros de Custo & Rateio", url: "/centros-custo", icon: Building2 },
+  { title: "Setores & Centros de Custo", url: "/centros-custo", icon: Building2 },
 ] as const;
 
 function AppSidebar() {
@@ -90,10 +90,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         <AppSidebar />
-        <div className="flex flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur">
             <SidebarTrigger />
-            <span className="text-sm text-muted-foreground">Restaurante Corporativo · Exercício 2026</span>
+            <span className="hidden text-sm text-muted-foreground sm:block">Restaurante Corporativo · Exercício 2026</span>
             <div className="ml-auto"><MonthFilter /></div>
           </header>
           <main className="flex-1 p-4 md:p-8">{children}</main>

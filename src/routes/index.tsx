@@ -4,11 +4,13 @@ import { Wallet, ChefHat, ShoppingBasket, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PageHeader } from "@/components/AppShell";
 import { useApp } from "@/lib/store";
-import { CATEGORIES, HISTORY, MONTHS, brl, costPerMeal, pct } from "@/lib/data";
+import { CATEGORIES, HISTORY, MONTHS, brl, costPerMeal, pct, monthlyCost } from "@/lib/data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Dashboard Geral · RefeitórioPro" },
       { name: "description", content: "Visão executiva dos custos do restaurante corporativo em 2026." },
       { property: "og:title", content: "Dashboard Geral · RefeitórioPro" },
@@ -37,9 +39,12 @@ export function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Wallet; l
 }
 
 function Dashboard() {
-  const { month } = useApp();
-  const m = HISTORY[month]!;
-  const total = m.netfoods + m.mantimentos;
+  const { month, notas, workforce } = useApp();
+  const base = HISTORY[month];
+  if (!base) return null;
+  const quadro = workforce(month);
+  const m = { ...base, colaboradores: quadro.heads.reduce((sum, n) => sum + n, 0), diasUteis: quadro.diasUteis };
+  const total = monthlyCost(month, notas);
   const barData = HISTORY.slice(0, 10).map((h) => ({ mes: MONTHS[h.month], Netfoods: h.netfoods, Mantimentos: h.mantimentos }));
   const accN = barData.reduce((s, d) => s + d.Netfoods, 0);
   const accM = barData.reduce((s, d) => s + d.Mantimentos, 0);
@@ -52,7 +57,7 @@ function Dashboard() {
         <Kpi icon={Wallet} label="Custo total do mês" value={brl(total)} hint={total ? "Netfoods + Mantimentos" : "Sem lançamentos no mês"} />
         <Kpi icon={ChefHat} label="Netfoods" value={brl(m.netfoods)} hint={`${pct(total ? m.netfoods / total : 0)} do total`} />
         <Kpi icon={ShoppingBasket} label="Mantimentos" value={brl(m.mantimentos)} hint={`${pct(total ? m.mantimentos / total : 0)} do total`} />
-        <Kpi icon={Users} label="Custo colaborador/dia" value={brl(costPerMeal(m))} hint={`${m.colaboradores} colaboradores · ${m.diasUteis} dias úteis`} />
+        <Kpi icon={Users} label="Custo colaborador/dia" value={m.colaboradores && m.diasUteis ? brl(costPerMeal({ ...m, netfoods: total, mantimentos: 0 })) : "—"} hint={`${m.colaboradores} colaboradores · ${m.diasUteis} dias úteis`} />
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-5">
         <Card className="shadow-soft xl:col-span-3">

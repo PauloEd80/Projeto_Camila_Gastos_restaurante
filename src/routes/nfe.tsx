@@ -11,10 +11,15 @@ import { useApp } from "@/lib/store";
 import { parseNFe, formatCnpj, type NFe } from "@/lib/nfe";
 import { CATEGORIES, brl } from "@/lib/data";
 import { CHART_COLORS } from "./index";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AllocationTable } from "@/components/AllocationTable";
+import { invoiceMonth, MONTHS } from "@/lib/data";
 
 export const Route = createFileRoute("/nfe")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Leitor de NF-e · RefeitórioPro" },
       { name: "description", content: "Importe XMLs de NF-e e analise produtos por categoria." },
       { property: "og:title", content: "Leitor de NF-e · RefeitórioPro" },
@@ -25,7 +30,7 @@ export const Route = createFileRoute("/nfe")({
 });
 
 function NfePage() {
-  const { notas, addNotas, removeNota, clearNotas } = useApp();
+  const { notas, addNotas, removeNota, clearNotas, workforce } = useApp();
   const [drag, setDrag] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [sel, setSel] = useState<string | null>(null);
@@ -50,6 +55,8 @@ function NfePage() {
   }, [notas]);
   const total = notas.reduce((s, n) => s + n.valorTotal, 0);
   const selected = notas.find((n) => n.id === sel) ?? notas[0];
+  const fiscalMonth = selected ? invoiceMonth(selected.dataEmissao) : null;
+  const quadro = fiscalMonth === null ? null : workforce(fiscalMonth);
 
   return (
     <>
@@ -131,6 +138,9 @@ function NfePage() {
             <CardDescription>{selected.emitente} · {selected.arquivo}</CardDescription>
           </CardHeader>
           <CardContent>
+            <Tabs defaultValue="itens" key={selected.id}>
+              <TabsList className="mb-4"><TabsTrigger value="itens">Itens</TabsTrigger><TabsTrigger value="rateio">Rateio por centro de custo</TabsTrigger></TabsList>
+              <TabsContent value="itens">
             <Table>
               <TableHeader><TableRow><TableHead>Descrição</TableHead><TableHead>NCM</TableHead><TableHead>Categoria</TableHead><TableHead className="text-right">Qtd</TableHead><TableHead className="text-right">Vl. unit.</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
               <TableBody>
@@ -146,6 +156,15 @@ function NfePage() {
                 ))}
               </TableBody>
             </Table>
+              </TabsContent>
+              <TabsContent value="rateio">
+                {quadro && fiscalMonth !== null ? <>
+                  <p className="mb-4 text-sm text-muted-foreground">NF {selected.numero} · {MONTHS[fiscalMonth]}/2026 · {brl(selected.valorTotal)} · {quadro.heads.reduce((sum, n) => sum + n, 0)} colaboradores</p>
+                  {!quadro.heads.some((n) => n > 0) && <p role="status" className="mb-4 text-sm text-destructive">Rateio indisponível: quadro de pessoal não informado ou sem colaboradores no mês de emissão.</p>}
+                  <AllocationTable total={selected.valorTotal} heads={quadro.heads} />
+                </> : <p className="text-sm text-muted-foreground">Rateio indisponível: a nota precisa de uma data de emissão de 2026.</p>}
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       )}

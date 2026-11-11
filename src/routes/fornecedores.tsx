@@ -12,6 +12,8 @@ import { formatCnpj } from "@/lib/nfe";
 export const Route = createFileRoute("/fornecedores")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Despesas por Fornecedor · RefeitórioPro" },
       { name: "description", content: "Ranking de gastos por fornecedor do restaurante corporativo." },
       { property: "og:title", content: "Despesas por Fornecedor · RefeitórioPro" },

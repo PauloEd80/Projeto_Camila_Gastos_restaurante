@@ -17,6 +17,8 @@ import { buildProductHistory, normalizeName, type ProdutoHistorico, type PriceSt
 export const Route = createFileRoute("/precos")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Auditoria de Preços · RefeitórioPro" },
       { name: "description", content: "Histórico de preço por produto e comparação com a média histórica." },
       { property: "og:title", content: "Auditoria de Preços · RefeitórioPro" },
