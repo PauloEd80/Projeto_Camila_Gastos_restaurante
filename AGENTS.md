@@ -28,6 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
-- App structure: shared state (active month, imported NF-e in localStorage) lives in src/lib/store.tsx; 2026 history/mock data and rateio math in src/lib/data.ts; NF-e XML parsing is client-side in src/lib/nfe.ts. Why: no backend needed yet; single source for data.
+- Keep uploaded workbook records in a source-controlled extracted JSON and derive financial views through data.ts; browser-local XMLs remain in the shared store. Why: the supplied historical dataset replaces all demonstrations without adding backend persistence.
 - Resolve monthly workforce through the shared store for summaries and invoice allocation, retaining browser-local overrides by month; never infer missing historical staffing. Why: edits must stay consistent across screens without inventing company data.
 - Use one shared allocation table and fiscal emission dates for invoice allocation; close currency rounding through allocate. Why: monthly and invoice views must apply the same accounting rule independent of the active filter.
+- Use workbook tab months for historical spending, retain original emission/competence/due dates, and enrich matching supplier-and-number rows with XML items without adding their amounts again. Why: spending must reconcile with the workbook even when fiscal dates differ or source rows repeat.

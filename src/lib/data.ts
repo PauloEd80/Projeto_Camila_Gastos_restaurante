@@ -1,3 +1,8 @@
+import source from "./restaurante-2026.json";
+import type { NFe } from "./nfe";
+
+export const SHEET_NOTES: NFe[] = source.notas;
+
 export const MONTHS = [
   "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez",
 ] as const;
@@ -20,46 +25,10 @@ export interface MonthData {
   categorias: Record<Category, number>;
 }
 
-// Histórico 2026 (Jan–Out realizados; Nov–Dez sem lançamentos)
-const base: [number, number, number, number][] = [
-  [48250, 21430, 205, 20],
-  [45980, 20110, 184, 19],
-  [51320, 23870, 186, 22],
-  [49870, 22640, 185, 20],
-  [52440, 24120, 189, 21],
-  [50110, 23050, 190, 21],
-  [53680, 25310, 192, 23],
-  [54920, 24780, 195, 21],
-  [52760, 23990, 193, 21],
-  [55340, 26150, 185, 21],
-  [0, 0, 196, 20],
-  [0, 0, 196, 19],
-];
-const split: Record<Category, number> = {
-  "Carnes/Proteínas": 0.38,
-  Hortifrúti: 0.18,
-  Mercearia: 0.24,
-  Laticínios: 0.12,
-  "Descartáveis/Embalagens": 0.08,
-};
-
-export const HISTORY: MonthData[] = base.map(([n, m, c, d], i) => {
-  const total = n + m;
-  const wobble = ((i % 3) - 1) * 0.01;
-  const categorias = Object.fromEntries(
-    CATEGORIES.map((k, j) => [k, Math.round(total * (split[k] + (j === 0 ? wobble : j === 1 ? -wobble : 0)))]),
-  ) as Record<Category, number>;
-  return { month: i, netfoods: n, mantimentos: m, colaboradores: c, diasUteis: d, categorias };
-});
-
-export const SUPPLIERS = [
-  { nome: "Netfoods Alimentação Ltda", cnpj: "12.345.678/0001-90", tipo: "Netfoods", share: 1 },
-  { nome: "Atacadão Distribuidora S.A.", cnpj: "75.315.333/0001-09", tipo: "Mantimentos", share: 0.34 },
-  { nome: "Frigorífico Serra Gaúcha", cnpj: "08.912.443/0001-21", tipo: "Mantimentos", share: 0.27 },
-  { nome: "Hortifruti Vale Verde", cnpj: "21.778.010/0001-55", tipo: "Mantimentos", share: 0.19 },
-  { nome: "Laticínios Bom Pasto", cnpj: "33.410.902/0001-40", tipo: "Mantimentos", share: 0.12 },
-  { nome: "EmbalaSul Descartáveis", cnpj: "44.120.665/0001-02", tipo: "Mantimentos", share: 0.08 },
-] as const;
+// Resumo literal da planilha; não há categorias de produtos informadas.
+export const HISTORY: MonthData[] = source.months.map((m) => ({
+  ...m, categorias: Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>,
+}));
 
 export const COST_CENTERS = [
   { codigo: "10100", setor: "DIRETORIA" },
@@ -90,10 +59,9 @@ export interface Workforce {
   informado: boolean;
 }
 
-export const OFFICIAL_WORKFORCE: Partial<Record<number, Workforce>> = {
-  0: { heads: [2, 2, 19, 9, 0, 22, 19, 31, 8, 10, 19, 13, 2, 11, 2, 14, 6, 4, 11, 1], diasUteis: 20, informado: true },
-  9: { heads: [2, 2, 15, 8, 0, 19, 14, 25, 11, 9, 17, 14, 2, 13, 2, 12, 6, 4, 10, 0], diasUteis: 21, informado: true },
-};
+export const OFFICIAL_WORKFORCE: Partial<Record<number, Workforce>> = Object.fromEntries(
+  source.months.map((m) => [m.month, { heads: m.heads, diasUteis: m.diasUteis, informado: m.informado }]),
+);
 
 export function getWorkforce(month: number, overrides: Partial<Record<number, Workforce>> = {}): Workforce {
   return overrides[month] ?? OFFICIAL_WORKFORCE[month] ?? { heads: COST_CENTERS.map(() => 0), diasUteis: 0, informado: false };
@@ -107,9 +75,38 @@ export function invoiceMonth(date: string): number | null {
   return match?.[1] ? Number(match[1]) - 1 : null;
 }
 
-export function monthlyCost(month: number, notas: { dataEmissao: string; valorTotal: number }[]) {
-  const base = HISTORY[month];
-  return (base ? base.netfoods + base.mantimentos : 0) + notas.filter((n) => invoiceMonth(n.dataEmissao) === month).reduce((sum, n) => sum + n.valorTotal, 0);
+export const supplierKey = (name: string) => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+export const isNetfoods = (name: string) => supplierKey(name).includes("NETFOODS");
+export const accountingMonth = (n: Pick<NFe, "dataEmissao" | "mesLancamento">) => n.mesLancamento ?? invoiceMonth(n.dataEmissao);
+
+/** Attach XML items to existing sheet entries, retaining their accounting month and original amount. */
+export function mergeNotes(imported: NFe[]): NFe[] {
+  const result = SHEET_NOTES.map((n) => ({ ...n }));
+  for (const n of imported) {
+    const matches = result.filter((s) => s.origem === "planilha" && s.numero === n.numero && supplierKey(s.emitente) === supplierKey(n.emitente));
+    if (matches.length) {
+      for (const s of matches) {
+        s.itens = n.itens;
+        s.cnpj = n.cnpj;
+        s.dataEmissao = n.dataEmissao;
+        s.xmlId = n.id;
+      }
+    } else result.push(n);
+  }
+  return result;
+}
+
+export function monthlyAmounts(month: number, notas: NFe[]) {
+  const all = mergeNotes(notas).filter((n) => accountingMonth(n) === month);
+  const netfoods = all.filter((n) => isNetfoods(n.emitente)).reduce((s, n) => s + n.valorTotal, 0);
+  const mantimentos = all.filter((n) => !isNetfoods(n.emitente)).reduce((s, n) => s + n.valorTotal, 0);
+  return { netfoods, mantimentos };
+}
+
+export function monthlyCost(month: number, notas: Pick<NFe, "dataEmissao" | "valorTotal">[]) {
+  const imported = notas.map((n) => ({ id: "", arquivo: "", numero: "", emitente: "", cnpj: "", itens: [], ...n }));
+  const amounts = monthlyAmounts(month, imported);
+  return Math.round((amounts.netfoods + amounts.mantimentos) * 100) / 100;
 }
 
 export const brl = (v: number) =>

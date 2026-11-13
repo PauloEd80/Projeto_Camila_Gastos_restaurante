@@ -4,7 +4,7 @@ import { Wallet, ChefHat, ShoppingBasket, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PageHeader } from "@/components/AppShell";
 import { useApp } from "@/lib/store";
-import { CATEGORIES, HISTORY, MONTHS, brl, costPerMeal, pct, monthlyCost } from "@/lib/data";
+import { CATEGORIES, HISTORY, MONTHS, brl, costPerMeal, pct, monthlyCost, monthlyAmounts, mergeNotes, accountingMonth } from "@/lib/data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -43,16 +43,17 @@ function Dashboard() {
   const base = HISTORY[month];
   if (!base) return null;
   const quadro = workforce(month);
-  const m = { ...base, colaboradores: quadro.heads.reduce((sum, n) => sum + n, 0), diasUteis: quadro.diasUteis };
+  const m = { ...base, ...monthlyAmounts(month, notas), colaboradores: quadro.heads.reduce((sum, n) => sum + n, 0), diasUteis: quadro.diasUteis };
   const total = monthlyCost(month, notas);
-  const barData = HISTORY.slice(0, 10).map((h) => ({ mes: MONTHS[h.month], Netfoods: h.netfoods, Mantimentos: h.mantimentos }));
+  const barData = HISTORY.slice(0, 11).map((h) => { const a = monthlyAmounts(h.month, notas); return { mes: MONTHS[h.month], Netfoods: a.netfoods, Mantimentos: a.mantimentos }; });
   const accN = barData.reduce((s, d) => s + d.Netfoods, 0);
   const accM = barData.reduce((s, d) => s + d.Mantimentos, 0);
-  const pie = CATEGORIES.map((c) => ({ name: c, value: m.categorias[c] })).filter((d) => d.value > 0);
+  const monthNotes = mergeNotes(notas).filter((n) => accountingMonth(n) === month);
+  const pie = CATEGORIES.map((c) => ({ name: c, value: monthNotes.reduce((s, n) => s + n.itens.filter((i) => i.categoria === c).reduce((v, i) => v + i.valorTotal, 0), 0) })).filter((d) => d.value > 0);
 
   return (
     <>
-      <PageHeader title="Dashboard Geral" subtitle={`Visão executiva · ${MONTHS[month]}/2026`} />
+      <PageHeader title="Dashboard Geral" subtitle={`Planilha de despesas · ${MONTHS[month]}/2026${month === 10 ? " · parcial" : ""}`} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Wallet} label="Custo total do mês" value={brl(total)} hint={total ? "Netfoods + Mantimentos" : "Sem lançamentos no mês"} />
         <Kpi icon={ChefHat} label="Netfoods" value={brl(m.netfoods)} hint={`${pct(total ? m.netfoods / total : 0)} do total`} />
@@ -63,7 +64,7 @@ function Dashboard() {
         <Card className="shadow-soft xl:col-span-3">
           <CardHeader>
             <CardTitle className="font-display">Netfoods vs Mantimentos</CardTitle>
-            <CardDescription>Acumulado Jan–Out/2026: Netfoods {brl(accN)} · Mantimentos {brl(accM)}</CardDescription>
+            <CardDescription>Acumulado Jan–Nov/2026 (novembro parcial): Netfoods {brl(accN)} · Mantimentos {brl(accM)}</CardDescription>
           </CardHeader>
           <CardContent className="h-80">
             <ResponsiveContainer>
@@ -82,7 +83,7 @@ function Dashboard() {
         <Card className="shadow-soft xl:col-span-2">
           <CardHeader>
             <CardTitle className="font-display">Gastos por categoria</CardTitle>
-            <CardDescription>Distribuição de insumos · {MONTHS[month]}/2026</CardDescription>
+            <CardDescription>Itens disponíveis nos XMLs · {MONTHS[month]}/2026</CardDescription>
           </CardHeader>
           <CardContent className="h-80">
             {pie.length ? (
@@ -96,7 +97,7 @@ function Dashboard() {
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <p className="grid h-full place-items-center text-sm text-muted-foreground">Sem dados para este mês.</p>
+              <p className="grid h-full place-items-center text-center text-sm text-muted-foreground">A planilha não contém produtos ou categorias.</p>
             )}
           </CardContent>
         </Card>

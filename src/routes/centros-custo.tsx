@@ -26,7 +26,7 @@ function CentrosCusto() {
   return <>
     <PageHeader title="Setores & Centros de Custo" subtitle={`${MONTHS[month]}/2026 · 20 centros de custo oficiais`} />
     <section className="mb-6 grid gap-5 border-y py-5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo do mês">
-      <div><p className="text-sm text-muted-foreground">Custo total do mês</p><p className="mt-2 font-display text-2xl font-bold">{brl(total)}</p><p className="mt-1 text-xs text-muted-foreground">Histórico demonstrativo + NF-e do mês</p></div>
+      <div><p className="text-sm text-muted-foreground">Custo total do mês</p><p className="mt-2 font-display text-2xl font-bold">{brl(total)}</p><p className="mt-1 text-xs text-muted-foreground">Planilha de despesas + novas NF-e</p></div>
       <div><p className="text-sm text-muted-foreground">Total de colaboradores</p><p className="mt-2 font-display text-2xl font-bold">{totalHeads}</p></div>
       <div><label htmlFor="dias-uteis" className="text-sm text-muted-foreground">Dias úteis</label><Input id="dias-uteis" aria-label="Dias úteis" className="mt-2 w-24" type="number" min={0} step={1} value={quadro.diasUteis} onChange={(e) => setDays(month, Number(e.target.value))} /></div>
       <div><p className="text-sm text-muted-foreground">Custo diário por colaborador</p><p className="mt-2 font-display text-2xl font-bold">{totalHeads && quadro.diasUteis ? brl(daily) : "—"}</p></div>

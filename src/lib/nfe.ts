@@ -18,6 +18,13 @@ export interface NFe {
   cnpj: string;
   valorTotal: number;
   itens: NFeItem[];
+  origem?: string;
+  mesLancamento?: number;
+  competencia?: string;
+  vencimento?: string;
+  emissaoOriginal?: string;
+  avisos?: string[];
+  xmlId?: string;
 }
 
 const RULES: [Category, RegExp][] = [

@@ -9,7 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/AppShell";
 import { useApp } from "@/lib/store";
 import { parseNFe, formatCnpj, type NFe } from "@/lib/nfe";
-import { CATEGORIES, brl } from "@/lib/data";
+import { CATEGORIES, brl, mergeNotes, accountingMonth } from "@/lib/data";
+import { Input } from "@/components/ui/input";
 import { CHART_COLORS } from "./index";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AllocationTable } from "@/components/AllocationTable";
@@ -30,7 +31,10 @@ export const Route = createFileRoute("/nfe")({
 });
 
 function NfePage() {
-  const { notas, addNotas, removeNota, clearNotas, workforce } = useApp();
+  const { notas: imported, addNotas, removeNota, clearNotas, workforce, month } = useApp();
+  const [search, setSearch] = useState("");
+  const notas = useMemo(() => mergeNotes(imported).filter((n) => accountingMonth(n) === month), [imported, month]);
+  const visible = notas.filter((n) => `${n.numero} ${n.emitente}`.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")));
   const [drag, setDrag] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [sel, setSel] = useState<string | null>(null);
@@ -54,14 +58,14 @@ function NfePage() {
     return CATEGORIES.map((c) => ({ categoria: c, valor: Math.round((acc[c] ?? 0) * 100) / 100 }));
   }, [notas]);
   const total = notas.reduce((s, n) => s + n.valorTotal, 0);
-  const selected = notas.find((n) => n.id === sel) ?? notas[0];
+  const selected = visible.find((n) => n.id === sel) ?? visible[0];
   const fiscalMonth = selected ? invoiceMonth(selected.dataEmissao) : null;
   const quadro = fiscalMonth === null ? null : workforce(fiscalMonth);
 
   return (
     <>
-      <PageHeader title="Leitor e Análise de NF-e" subtitle="Importe XMLs de notas fiscais eletrônicas — tudo é lido no seu navegador." />
-      {notas.length > 0 && (
+      <PageHeader title="Leitor e Análise de NF-e" subtitle={`Notas da planilha e XMLs · ${MONTHS[month]}/2026`} />
+      {imported.length > 0 && (
         <p className="mb-4 text-sm text-muted-foreground">
           As notas importadas alimentam automaticamente a{" "}
           <Link to="/precos" className="font-medium text-primary underline-offset-4 hover:underline">Auditoria de Preços</Link>, que recalcula as médias dos produtos a cada upload.
@@ -89,34 +93,37 @@ function NfePage() {
         <Card className="shadow-soft xl:col-span-3">
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <div>
-              <CardTitle className="font-display">Notas importadas</CardTitle>
+              <CardTitle className="font-display">Notas do mês</CardTitle>
               <CardDescription>{notas.length} nota(s) · {brl(total)}</CardDescription>
             </div>
-            {notas.length > 0 && <Button variant="outline" size="sm" onClick={clearNotas}>Limpar</Button>}
+            {imported.length > 0 && <Button variant="outline" size="sm" onClick={clearNotas}>Limpar XMLs</Button>}
           </CardHeader>
           <CardContent>
-            {notas.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma NF-e importada ainda.</p>
+            <Input aria-label="Buscar nota ou fornecedor" placeholder="Buscar nota ou fornecedor" value={search} onChange={(e) => setSearch(e.target.value)} className="mb-4" />
+            {visible.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma nota encontrada neste mês.</p>
             ) : (
+              <div className="max-h-96 overflow-auto">
               <Table>
                 <TableHeader><TableRow><TableHead>Nº</TableHead><TableHead>Emissão</TableHead><TableHead>Emitente</TableHead><TableHead className="text-right">Valor</TableHead><TableHead /></TableRow></TableHeader>
                 <TableBody>
-                  {notas.map((n) => (
+                  {visible.map((n) => (
                     <TableRow key={n.id} onClick={() => setSel(n.id)} className={`cursor-pointer ${selected?.id === n.id ? "bg-accent" : ""}`}>
-                      <TableCell className="font-medium">{n.numero}</TableCell>
-                      <TableCell>{n.dataEmissao ? new Date(n.dataEmissao).toLocaleDateString("pt-BR") : "—"}</TableCell>
-                      <TableCell><div>{n.emitente}</div><div className="text-xs text-muted-foreground">{formatCnpj(n.cnpj)}</div></TableCell>
+                      <TableCell className="font-medium">{n.numero}{Boolean(n.avisos?.length) && <AlertCircle aria-label="Registro com inconsistência" className="mt-1 size-4 text-destructive" />}</TableCell>
+                      <TableCell>{n.dataEmissao ? n.dataEmissao.slice(0, 10).split("-").reverse().join("/") : "Inconsistente"}</TableCell>
+                      <TableCell><div>{n.emitente}</div><div className="text-xs text-muted-foreground">{n.cnpj ? formatCnpj(n.cnpj) : "CNPJ não informado"} · {n.origem === "planilha" ? "Planilha" : "XML"}</div></TableCell>
                       <TableCell className="text-right">{brl(n.valorTotal)}</TableCell>
-                      <TableCell><Button variant="ghost" size="icon" aria-label="Remover" onClick={(e) => { e.stopPropagation(); removeNota(n.id); }}><Trash2 className="size-4" /></Button></TableCell>
+                      <TableCell>{n.origem !== "planilha" && <Button variant="ghost" size="icon" aria-label="Remover" onClick={(e) => { e.stopPropagation(); removeNota(n.id); }}><Trash2 className="size-4" /></Button>}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+              </div>
             )}
           </CardContent>
         </Card>
         <Card className="shadow-soft xl:col-span-2">
-          <CardHeader><CardTitle className="font-display">Por tipo de produto</CardTitle><CardDescription>Soma dos itens das notas importadas</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="font-display">Por tipo de produto</CardTitle><CardDescription>Itens disponíveis nos XMLs do mês</CardDescription></CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer>
               <BarChart data={byCat} layout="vertical" margin={{ left: 40 }}>
@@ -138,9 +145,12 @@ function NfePage() {
             <CardDescription>{selected.emitente} · {selected.arquivo}</CardDescription>
           </CardHeader>
           <CardContent>
+            {selected.origem === "planilha" && <p className="mb-4 text-sm text-muted-foreground">Lançamento: {MONTHS[selected.mesLancamento ?? month]}/2026 · Competência: {selected.competencia?.slice(0, 10) || "—"} · Vencimento: {selected.vencimento?.slice(0, 10) || "—"}</p>}
+            {selected.avisos?.map((a) => <p key={a} role="status" className="mb-2 text-sm text-destructive">{a}{a.startsWith("Data") ? `: ${selected.emissaoOriginal}` : ""}</p>)}
             <Tabs defaultValue="itens" key={selected.id}>
               <TabsList className="mb-4"><TabsTrigger value="itens">Itens</TabsTrigger><TabsTrigger value="rateio">Rateio por centro de custo</TabsTrigger></TabsList>
               <TabsContent value="itens">
+            {selected.itens.length === 0 && <p className="mb-4 text-sm text-muted-foreground">Produtos não informados na planilha.</p>}
             <Table>
               <TableHeader><TableRow><TableHead>Descrição</TableHead><TableHead>NCM</TableHead><TableHead>Categoria</TableHead><TableHead className="text-right">Qtd</TableHead><TableHead className="text-right">Vl. unit.</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
               <TableBody>

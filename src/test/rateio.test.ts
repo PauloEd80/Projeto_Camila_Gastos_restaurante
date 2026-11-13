@@ -30,14 +30,14 @@ describe("rateio", () => {
   it("usa a data fiscal de 2026 sem mudar o mês pelo fuso", () => {
     expect(invoiceMonth("2026-10-31T23:30:00-03:00")).toBe(9);
     expect(invoiceMonth("2025-10-01")).toBeNull();
-    expect(monthlyCost(9, [{dataEmissao: "2026-10-31T23:30:00-03:00", valorTotal: 1850}, {dataEmissao: "2025-10-01", valorTotal: 999}])).toBe(83340);
+    expect(monthlyCost(9, [{dataEmissao: "2026-10-31T23:30:00-03:00", valorTotal: 1850}, {dataEmissao: "2025-10-01", valorTotal: 999}])).toBe(93810.83);
   });
   it("isola edições por mês sem inventar quadros ausentes", () => {
     const overrides = {10: {heads: [3, ...Array(19).fill(0)], diasUteis: 22, informado: true}};
     expect(getWorkforce(10, overrides).heads[0]).toBe(3);
     expect(getWorkforce(10, overrides).diasUteis).toBe(22);
     expect(getWorkforce(9, overrides).heads[0]).toBe(2);
-    expect(getWorkforce(1).informado).toBe(false);
+    expect(getWorkforce(11).informado).toBe(false);
     expect(nonnegativeInteger(-3)).toBe(0);
     expect(nonnegativeInteger(2.5)).toBe(2);
   });

@@ -3,3 +3,8 @@
 - [x] Permitir editar colaboradores e dias úteis por mês e exibir resumo e tabela ordenada.
 - [x] Exibir rateio no detalhe das notas existentes usando o mês de emissão (XML; não existem lançamentos PDF/manuais no aplicativo atual).
 - [x] Testar fórmulas, quadros oficiais e fluxo de edição e consulta.
+
+# Dados reais da planilha
+- [x] Substituir histórico, fornecedores e quadros pelos registros da planilha enviada.
+- [x] Exibir notas da planilha sem inventar produtos e evitar duplicação com XMLs.
+- [x] Conferir totais, divergências da origem e fluxo nas telas.
