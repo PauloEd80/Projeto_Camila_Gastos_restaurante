@@ -15,11 +15,15 @@ interface Ctx {
   workforce: (month: number) => Workforce;
   setHead: (month: number, index: number, value: number) => void;
   setDays: (month: number, value: number) => void;
+  closings: Partial<Record<number, Closing>>;
+  setClosing: (month: number, c: Partial<Closing>) => void;
 }
+export interface Closing { fechado: boolean; netfoods?: number; mantimentos?: number }
 const C = createContext<Ctx | null>(null);
 const KEY = "rc-nfe-2026";
 const ALIAS_KEY = "rc-aliases-2026";
 const WORKFORCE_KEY = "rc-workforce-2026";
+const CLOSING_KEY = "rc-closings-2026";
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [month, setMonth] = useState(9);
@@ -27,6 +31,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [aliases, setAliases] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
   const [workforces, setWorkforces] = useState<Partial<Record<number, Workforce>>>({});
+  const [closings, setClosings] = useState<Partial<Record<number, Closing>>>({});
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
@@ -35,6 +40,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (rawAliases) setAliases(JSON.parse(rawAliases));
       const rawWorkforces = localStorage.getItem(WORKFORCE_KEY);
       if (rawWorkforces) setWorkforces(JSON.parse(rawWorkforces));
+      const rawClosings = localStorage.getItem(CLOSING_KEY);
+      if (rawClosings) setClosings(JSON.parse(rawClosings));
     } catch {}
     setLoaded(true);
   }, []);
@@ -43,8 +50,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(KEY, JSON.stringify(notas));
       localStorage.setItem(ALIAS_KEY, JSON.stringify(aliases));
       localStorage.setItem(WORKFORCE_KEY, JSON.stringify(workforces));
+      localStorage.setItem(CLOSING_KEY, JSON.stringify(closings));
     }
-  }, [notas, aliases, workforces, loaded]);
+  }, [notas, aliases, workforces, closings, loaded]);
   return (
     <C.Provider
       value={{
@@ -56,6 +64,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return { ...prev, [m]: { ...current, informado: true, heads: current.heads.map((n, i) => i === index ? nonnegativeInteger(value) : n) } };
         }),
         setDays: (m, value) => setWorkforces((prev) => ({ ...prev, [m]: { ...getWorkforce(m, prev), informado: true, diasUteis: nonnegativeInteger(value) } })),
+        closings,
+        setClosing: (m, c) => setClosings((prev) => ({ ...prev, [m]: { fechado: false, ...prev[m], ...c } })),
         notas,
         addNotas: (n) =>
           setNotas((prev) => {
