@@ -13,7 +13,7 @@ const items = [
   { title: "Dashboard Geral", url: "/", icon: LayoutDashboard },
   { title: "Visão Anual (Consolidado)", url: "/anual", icon: CalendarRange },
   { title: "Leitor de NF-e (XML)", url: "/nfe", icon: FileCode2 },
-  { title: "Auditoria de Preços", url: "/precos", icon: LineChart },
+  { title: "Gastos por Produto", url: "/precos", icon: LineChart },
   { title: "Despesas por Fornecedor", url: "/fornecedores", icon: Truck },
   { title: "Setores & Centros de Custo", url: "/centros-custo", icon: Building2 },
 ] as const;

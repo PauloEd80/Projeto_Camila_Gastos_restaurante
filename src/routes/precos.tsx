@@ -13,16 +13,18 @@ import { PageHeader } from "@/components/AppShell";
 import { useApp } from "@/lib/store";
 import { CATEGORIES, brl, pct } from "@/lib/data";
 import { buildProductHistory, normalizeName, type ProdutoHistorico, type PriceStatus } from "@/lib/precos";
+import { ProductEntryControls, PurchaseTable } from "@/components/ProductEntryControls";
+import { productDate } from "@/lib/produtos";
 
 export const Route = createFileRoute("/precos")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Auditoria de Preços · RefeitórioPro" },
-      { name: "description", content: "Histórico de preço por produto e comparação com a média histórica." },
-      { property: "og:title", content: "Auditoria de Preços · RefeitórioPro" },
-      { property: "og:description", content: "Monitore a flutuação de preços dos insumos comprados via NF-e." },
+      { title: "Controle de Gastos por Produto · RefeitórioPro" },
+      { name: "description", content: "Compras por produto, importação Excel e CSV, lançamentos manuais e histórico de preços por Macro." },
+      { property: "og:title", content: "Controle de Gastos por Produto · RefeitórioPro" },
+      { property: "og:description", content: "Quantidades, gastos e evolução de preços por Macro e unidade de compra." },
     ],
   }),
   component: PrecosPage,
@@ -38,8 +40,8 @@ function StatusBadge({ status }: { status: PriceStatus }) {
   if (status === "acima")
     return <Badge className="border-transparent bg-destructive/15 text-destructive hover:bg-destructive/15"><TrendingUp className="mr-1 size-3" />Acima da média</Badge>;
   if (status === "abaixo")
-    return <Badge className="border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/15"><TrendingDown className="mr-1 size-3" />Abaixo da média</Badge>;
-  return <Badge className="border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400 hover:bg-amber-500/15"><Minus className="mr-1 size-3" />Na média</Badge>;
+    return <Badge className="border-transparent bg-success/15 text-success hover:bg-success/15"><TrendingDown className="mr-1 size-3" />Abaixo da média</Badge>;
+  return <Badge className="border-transparent bg-warning/15 text-warning hover:bg-warning/15"><Minus className="mr-1 size-3" />Na média</Badge>;
 }
 
 function fmtVar(v: number) {
@@ -48,7 +50,7 @@ function fmtVar(v: number) {
 }
 
 function PrecosPage() {
-  const { notas, aliases, setAlias, removeAlias } = useApp();
+  const { notas, aliases, setAlias, removeAlias, products, productsReplaceXml } = useApp();
   const [busca, setBusca] = useState("");
   const [cat, setCat] = useState<string>("todas");
   const [status, setStatus] = useState<string>("todos");
@@ -56,7 +58,7 @@ function PrecosPage() {
   const [aliasOpen, setAliasOpen] = useState(false);
   const [aliasDrafts, setAliasDrafts] = useState<Record<string, string>>({});
 
-  const produtos = useMemo(() => buildProductHistory(notas, aliases), [notas, aliases]);
+  const produtos = useMemo(() => buildProductHistory(notas, aliases, products, productsReplaceXml), [notas, aliases, products, productsReplaceXml]);
 
   const filtrados = useMemo(() => {
     const q = normalizeName(busca);
@@ -81,29 +83,31 @@ function PrecosPage() {
   const nomesBrutos = useMemo(() => {
     const set = new Map<string, string>();
     notas.forEach((n) => n.itens.forEach((i) => set.set(normalizeName(i.descricao), i.descricao.trim())));
+    products.forEach((p) => set.set(normalizeName(p.macro), p.macro));
     return Array.from(set.entries()).sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
-  }, [notas]);
+  }, [notas, products]);
 
   return (
     <>
-      <PageHeader title="Auditoria e Histórico de Preços" subtitle="Flutuação de preços dos produtos comprados via NF-e · comparação com a média histórica" />
+      <PageHeader title="Controle de Gastos por Produto" subtitle="Compras e histórico de preços · Macro e unidade" />
+      <ProductEntryControls />
 
       {produtos.length === 0 ? (
         <Card className="shadow-soft">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Nenhum produto no histórico ainda. Importe XMLs de NF-e na tela <strong>Leitor de NF-e</strong> para alimentar a auditoria de preços.
+            Nenhuma compra de produto cadastrada.
           </CardContent>
         </Card>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
             <Card className="shadow-soft"><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens com aumento</p><p className="mt-2 font-display text-2xl font-bold text-destructive">{counts.acima}</p><p className="mt-1 text-xs text-muted-foreground">Variação acima de +3%</p></CardContent></Card>
-            <Card className="shadow-soft"><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens estáveis</p><p className="mt-2 font-display text-2xl font-bold text-amber-600 dark:text-amber-400">{counts.media}</p><p className="mt-1 text-xs text-muted-foreground">Variação entre -3% e +3%</p></CardContent></Card>
-            <Card className="shadow-soft"><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens em queda</p><p className="mt-2 font-display text-2xl font-bold text-emerald-600 dark:text-emerald-400">{counts.abaixo}</p><p className="mt-1 text-xs text-muted-foreground">Variação abaixo de -3%</p></CardContent></Card>
+            <Card className="shadow-soft"><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens estáveis</p><p className="mt-2 font-display text-2xl font-bold text-warning">{counts.media}</p><p className="mt-1 text-xs text-muted-foreground">Variação entre -3% e +3%</p></CardContent></Card>
+            <Card className="shadow-soft"><CardContent className="p-5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Itens em queda</p><p className="mt-2 font-display text-2xl font-bold text-success">{counts.abaixo}</p><p className="mt-1 text-xs text-muted-foreground">Variação abaixo de -3%</p></CardContent></Card>
           </div>
 
           <Card className="mt-6 shadow-soft">
-            <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
               <div>
                 <CardTitle className="font-display">Monitoramento de itens</CardTitle>
                 <CardDescription>{filtrados.length} de {produtos.length} produto(s)</CardDescription>
@@ -138,7 +142,8 @@ function PrecosPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Produto</TableHead><TableHead>Categoria</TableHead><TableHead>Último Fornecedor</TableHead>
+                    <TableHead>Macro</TableHead><TableHead>Categoria</TableHead><TableHead>Último Fornecedor</TableHead>
+                    <TableHead className="text-right whitespace-nowrap">Quantidade Total</TableHead><TableHead className="text-right whitespace-nowrap">Total Gasto</TableHead>
                     <TableHead className="text-right">Último Preço</TableHead><TableHead className="text-right">Preço Médio</TableHead>
                     <TableHead className="text-right">Variação</TableHead><TableHead>Status</TableHead><TableHead />
                   </TableRow>
@@ -149,9 +154,11 @@ function PrecosPage() {
                       <TableCell className="font-medium">{p.nome}</TableCell>
                       <TableCell><Badge variant="secondary">{p.categoria}</Badge></TableCell>
                       <TableCell className="text-sm">{p.ultimoFornecedor}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap">{p.quantidadeTotal.toLocaleString("pt-BR")} {p.unidade}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap">{brl(p.totalGasto)}</TableCell>
                       <TableCell className="text-right">{brl(p.ultimoPreco)}<span className="text-xs text-muted-foreground">/{p.unidade}</span></TableCell>
                       <TableCell className="text-right">{brl(p.precoMedio)}</TableCell>
-                      <TableCell className={`text-right font-medium ${p.variacao > 0.03 ? "text-destructive" : p.variacao < -0.03 ? "text-emerald-600 dark:text-emerald-400" : ""}`}>{fmtVar(p.variacao)}</TableCell>
+                      <TableCell className={`text-right font-medium ${p.variacao > 0.03 ? "text-destructive" : p.variacao < -0.03 ? "text-success" : "text-warning"}`}>{fmtVar(p.variacao)}</TableCell>
                       <TableCell><StatusBadge status={p.status} /></TableCell>
                       <TableCell>
                         <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSel(p); }}>
@@ -161,7 +168,7 @@ function PrecosPage() {
                     </TableRow>
                   ))}
                   {filtrados.length === 0 && (
-                    <TableRow><TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">Nenhum produto encontrado com os filtros atuais.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={10} className="py-8 text-center text-sm text-muted-foreground">Nenhum produto encontrado com os filtros atuais.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>
@@ -172,11 +179,11 @@ function PrecosPage() {
 
       {/* Detalhe do produto */}
       <Dialog open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           {sel && (
             <>
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 font-display">{sel.nome} <StatusBadge status={sel.status} /></DialogTitle>
+                <DialogTitle className="flex flex-wrap items-center gap-2 font-display">{sel.nome} <StatusBadge status={sel.status} /></DialogTitle>
                 <DialogDescription>
                   {sel.categoria} · {sel.compras.length} compra(s) · Média {brl(sel.precoMedio)}/{sel.unidade} · Menor preço {brl(sel.menorPreco)}
                 </DialogDescription>
@@ -184,7 +191,7 @@ function PrecosPage() {
 
               <div className="h-64">
                 <ResponsiveContainer>
-                  <LineChart data={sel.compras.map((c) => ({ data: c.data ? new Date(c.data).toLocaleDateString("pt-BR") : "—", preco: c.precoUnitario }))} margin={{ left: 8, right: 8, top: 8 }}>
+                  <LineChart data={sel.compras.map((c) => ({ data: c.data ? productDate(c.data) : "—", preco: c.precoUnitario }))} margin={{ left: 8, right: 8, top: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis dataKey="data" fontSize={11} stroke="var(--muted-foreground)" />
                     <YAxis fontSize={11} stroke="var(--muted-foreground)" tickFormatter={(v) => `R$${v}`} domain={["auto", "auto"]} />
@@ -196,8 +203,7 @@ function PrecosPage() {
               </div>
 
               {sel.maisBarato && sel.diferencaFornecedores !== null && (
-                <Card className="border-primary/30 bg-accent/50">
-                  <CardContent className="p-4 text-sm">
+                <section className="border-y py-4 text-sm">
                     <p className="font-semibold">Comparativo entre fornecedores</p>
                     <p className="mt-1 text-muted-foreground">
                       <strong className="text-foreground">{sel.maisBarato.fornecedor}</strong> vendeu mais barato ({brl(sel.maisBarato.precoMedio)}/{sel.unidade}) —{" "}
@@ -208,30 +214,10 @@ function PrecosPage() {
                         <Badge key={f.fornecedor} variant="secondary">{f.fornecedor}: {brl(f.precoMedio)} ({f.compras}×)</Badge>
                       ))}
                     </div>
-                  </CardContent>
-                </Card>
+                </section>
               )}
 
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Emissão</TableHead><TableHead>NF-e</TableHead><TableHead>Fornecedor</TableHead>
-                    <TableHead className="text-right">Qtd</TableHead><TableHead className="text-right">Preço unit.</TableHead><TableHead className="text-right">Total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {[...sel.compras].reverse().map((c, k) => (
-                    <TableRow key={k}>
-                      <TableCell>{c.data ? new Date(c.data).toLocaleDateString("pt-BR") : "—"}</TableCell>
-                      <TableCell>{c.nf}</TableCell>
-                      <TableCell>{c.fornecedor}</TableCell>
-                      <TableCell className="text-right">{c.quantidade.toLocaleString("pt-BR")} {c.unidade}</TableCell>
-                      <TableCell className="text-right">{brl(c.precoUnitario)}</TableCell>
-                      <TableCell className="text-right font-medium">{brl(c.valorTotal)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <PurchaseTable rows={[...sel.compras].reverse().map((c) => ({ fornecedor: c.fornecedor, notaFiscal: c.nf, emissao: c.data, descricao: c.descricao, marca: c.marca, macro: sel.nome, unidade: c.unidade, quantidade: c.quantidade, valorUnitario: c.precoUnitario, valorTotal: c.valorTotal }))} />
             </>
           )}
         </DialogContent>
@@ -248,13 +234,13 @@ function PrecosPage() {
           </DialogHeader>
           <div className="space-y-3">
             {nomesBrutos.map(([norm, original]) => (
-              <div key={norm} className="flex items-center gap-3">
+              <div key={norm} className="flex flex-wrap items-center gap-3">
                 <div className="flex-1">
                   <p className="text-sm font-medium">{original}</p>
                   {aliases[norm] && <p className="text-xs text-muted-foreground">→ padronizado como <strong>{aliases[norm]}</strong></p>}
                 </div>
                 <Input
-                  className="w-56"
+                  className="w-full sm:w-56"
                   placeholder="Nome padronizado…"
                   defaultValue={aliases[norm] ?? ""}
                   onChange={(e) => setAliasDrafts((d) => ({ ...d, [norm]: e.target.value }))}

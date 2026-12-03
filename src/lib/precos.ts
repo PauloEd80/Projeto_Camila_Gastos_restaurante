@@ -1,5 +1,7 @@
 import type { NFe } from "./nfe";
 import type { Category } from "./data";
+import { classify } from "./nfe";
+import { uniquePurchases, type ProductPurchase } from "./produtos";
 
 export type PriceStatus = "acima" | "media" | "abaixo";
 
@@ -11,6 +13,8 @@ export interface Compra {
   unidade: string;
   precoUnitario: number;
   valorTotal: number;
+  descricao: string;
+  marca: string;
 }
 
 export interface FornecedorStats {
@@ -34,6 +38,8 @@ export interface ProdutoHistorico {
   fornecedores: FornecedorStats[];
   maisBarato: FornecedorStats | null;
   diferencaFornecedores: number | null; // fração do mais caro vs mais barato
+  quantidadeTotal: number;
+  totalGasto: number;
 }
 
 /** Normaliza um nome de produto: maiúsculas, sem acentos, espaços únicos. */
@@ -61,24 +67,29 @@ export function statusDaVariacao(variacao: number): PriceStatus {
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Monta o histórico de preços por produto a partir das NF-e importadas. */
-export function buildProductHistory(notas: NFe[], aliases: Record<string, string>): ProdutoHistorico[] {
+export function xmlPurchases(notas: NFe[], aliases: Record<string, string>): ProductPurchase[] {
+  return notas.flatMap((n) => n.itens.map((i) => ({ fornecedor: n.emitente, notaFiscal: n.numero, emissao: n.dataEmissao.slice(0, 10), descricao: i.descricao, marca: "Não se aplica", macro: canonicalKey(i.descricao, aliases), unidade: i.unidade === "UN" ? "Unidade" : i.unidade, quantidade: i.quantidade, valorUnitario: i.valorUnitario, valorTotal: i.valorTotal })));
+}
+
+export function buildProductHistory(notas: NFe[], aliases: Record<string, string>, records: ProductPurchase[] = [], replaceXml = false): ProdutoHistorico[] {
   const map = new Map<string, { nome: string; categoria: Category; unidade: string; compras: Compra[] }>();
 
-  for (const n of notas) {
-    for (const i of n.itens) {
-      const key = canonicalKey(i.descricao, aliases);
-      const entry = map.get(key) ?? { nome: i.descricao.trim(), categoria: i.categoria, unidade: i.unidade, compras: [] };
+  const purchases = uniquePurchases([...records, ...(replaceXml ? [] : xmlPurchases(notas, aliases))]);
+  for (const i of purchases) {
+      const key = JSON.stringify([canonicalKey(i.macro, aliases), normalizeName(i.unidade)]);
+      const entry = map.get(key) ?? { nome: i.macro.trim(), categoria: classify(i.descricao, ""), unidade: i.unidade, compras: [] };
       entry.compras.push({
-        data: n.dataEmissao,
-        nf: n.numero,
-        fornecedor: n.emitente,
+        data: i.emissao,
+        nf: i.notaFiscal,
+        fornecedor: i.fornecedor,
         quantidade: i.quantidade,
         unidade: i.unidade,
         precoUnitario: i.valorUnitario,
         valorTotal: i.valorTotal,
+        descricao: i.descricao,
+        marca: i.marca,
       });
       map.set(key, entry);
-    }
   }
 
   return Array.from(map.entries())
@@ -87,7 +98,8 @@ export function buildProductHistory(notas: NFe[], aliases: Record<string, string
       const qtdTotal = compras.reduce((s, c) => s + c.quantidade, 0);
       const valorTotal = compras.reduce((s, c) => s + c.valorTotal, 0);
       const precoMedio = qtdTotal ? valorTotal / qtdTotal : 0;
-      const ultimo = compras[compras.length - 1]!;
+       const ultimo = compras[compras.length - 1];
+       if (!ultimo) return null;
       const ultimoPreco = ultimo.precoUnitario;
       const menorPreco = Math.min(...compras.map((c) => c.precoUnitario));
       const variacao = precoMedio ? (ultimoPreco - precoMedio) / precoMedio : 0;
@@ -103,8 +115,8 @@ export function buildProductHistory(notas: NFe[], aliases: Record<string, string
       const fornecedores: FornecedorStats[] = Array.from(porForn.entries())
         .map(([fornecedor, f]) => ({ fornecedor, precoMedio: f.qtd ? round2(f.valor / f.qtd) : 0, compras: f.compras }))
         .sort((a, b) => a.precoMedio - b.precoMedio);
-      const maisBarato = fornecedores.length > 1 ? fornecedores[0]! : null;
-      const maisCaro = fornecedores.length > 1 ? fornecedores[fornecedores.length - 1]! : null;
+       const maisBarato = fornecedores.length > 1 ? fornecedores[0] ?? null : null;
+       const maisCaro = fornecedores.length > 1 ? fornecedores[fornecedores.length - 1] ?? null : null;
       const diferencaFornecedores =
         maisBarato && maisCaro && maisBarato.precoMedio ? (maisCaro.precoMedio - maisBarato.precoMedio) / maisBarato.precoMedio : null;
 
@@ -123,7 +135,10 @@ export function buildProductHistory(notas: NFe[], aliases: Record<string, string
         fornecedores,
         maisBarato,
         diferencaFornecedores,
+        quantidadeTotal: qtdTotal,
+        totalGasto: round2(valorTotal),
       } satisfies ProdutoHistorico;
     })
+    .filter((p): p is ProdutoHistorico => p !== null)
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }

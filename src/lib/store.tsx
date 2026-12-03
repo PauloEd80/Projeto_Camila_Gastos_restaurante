@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { NFe } from "./nfe";
 import { getWorkforce, nonnegativeInteger, type Workforce } from "./data";
+import { uniquePurchases, type ProductPurchase } from "./produtos";
 
 interface Ctx {
   month: number;
@@ -17,6 +18,9 @@ interface Ctx {
   setDays: (month: number, value: number) => void;
   closings: Partial<Record<number, Closing>>;
   setClosing: (month: number, c: Partial<Closing>) => void;
+  products: ProductPurchase[];
+  productsReplaceXml: boolean;
+  saveProducts: (rows: ProductPurchase[], replace: boolean) => void;
 }
 export interface Closing { fechado: boolean; netfoods?: number; mantimentos?: number }
 const C = createContext<Ctx | null>(null);
@@ -24,6 +28,7 @@ const KEY = "rc-nfe-2026";
 const ALIAS_KEY = "rc-aliases-2026";
 const WORKFORCE_KEY = "rc-workforce-2026";
 const CLOSING_KEY = "rc-closings-2026";
+const PRODUCT_KEY = "rc-products-2026";
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [month, setMonth] = useState(9);
@@ -32,6 +37,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [workforces, setWorkforces] = useState<Partial<Record<number, Workforce>>>({});
   const [closings, setClosings] = useState<Partial<Record<number, Closing>>>({});
+  const [productBase, setProductBase] = useState<{ rows: ProductPurchase[]; replaceXml: boolean }>({ rows: [], replaceXml: false });
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
@@ -42,6 +48,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (rawWorkforces) setWorkforces(JSON.parse(rawWorkforces));
       const rawClosings = localStorage.getItem(CLOSING_KEY);
       if (rawClosings) setClosings(JSON.parse(rawClosings));
+      const rawProducts = localStorage.getItem(PRODUCT_KEY);
+      if (rawProducts) setProductBase(JSON.parse(rawProducts));
     } catch {}
     setLoaded(true);
   }, []);
@@ -51,12 +59,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(ALIAS_KEY, JSON.stringify(aliases));
       localStorage.setItem(WORKFORCE_KEY, JSON.stringify(workforces));
       localStorage.setItem(CLOSING_KEY, JSON.stringify(closings));
+      localStorage.setItem(PRODUCT_KEY, JSON.stringify(productBase));
     }
-  }, [notas, aliases, workforces, closings, loaded]);
+  }, [notas, aliases, workforces, closings, productBase, loaded]);
   return (
     <C.Provider
       value={{
         month,
+        products: productBase.rows,
+        productsReplaceXml: productBase.replaceXml,
+        saveProducts: (rows, replace) => setProductBase((prev) => ({ rows: uniquePurchases(replace ? rows : [...prev.rows, ...rows]), replaceXml: replace || prev.replaceXml })),
         setMonth,
         workforce: (m) => getWorkforce(m, workforces),
         setHead: (m, index, value) => setWorkforces((prev) => {
