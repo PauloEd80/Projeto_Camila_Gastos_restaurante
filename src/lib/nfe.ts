@@ -8,6 +8,8 @@ export interface NFeItem {
   valorUnitario: number;
   valorTotal: number;
   categoria: Category;
+  macro?: string;
+  marca?: string;
 }
 export interface NFe {
   id: string;
@@ -25,6 +27,7 @@ export interface NFe {
   emissaoOriginal?: string;
   avisos?: string[];
   xmlId?: string;
+  tipoCusto?: "Netfoods" | "Mantimentos";
 }
 
 const RULES: [Category, RegExp][] = [
@@ -81,6 +84,7 @@ export function parseNFe(xml: string, arquivo: string): NFe {
     cnpj: q(emit, "CNPJ"),
     valorTotal: num(q(total, "vNF")) || itens.reduce((s, i) => s + i.valorTotal, 0),
     itens,
+    origem: "xml",
   };
 }
 
