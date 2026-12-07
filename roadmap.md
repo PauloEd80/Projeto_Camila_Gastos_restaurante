@@ -10,7 +10,7 @@
 - [x] Conferir totais, divergências da origem e fluxo nas telas.
 
 # Controle de gastos por produto
-- [ ] Importar Excel/CSV com prévia, validação e controle de duplicidade.
-- [ ] Disponibilizar modelo de dez colunas e lançamento manual de múltiplos itens.
-- [ ] Agrupar preços por Macro e unidade, preservando as despesas históricas.
-- [ ] Testar regras e conferir os fluxos de importação e lançamento no navegador.
+- [x] Importar Excel/CSV com prévia, validação e controle de duplicidade.
+- [x] Disponibilizar modelo de dez colunas e lançamento manual de múltiplos itens.
+- [x] Agrupar preços por Macro e unidade, preservando as despesas históricas.
+- [x] Testar regras e conferir os fluxos de importação e lançamento no navegador.
