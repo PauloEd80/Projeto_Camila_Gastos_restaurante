@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/AppShell";
 import { useApp } from "@/lib/store";
-import { MONTHS, brl, pct, mergeNotes, accountingMonth, supplierKey, isNetfoods } from "@/lib/data";
+import { MONTHS, brl, pct, accountingMonth, supplierKey, costType } from "@/lib/data";
 import { formatCnpj } from "@/lib/nfe";
 
 export const Route = createFileRoute("/fornecedores")({
@@ -27,11 +27,13 @@ function Fornecedores() {
   const { month, notas } = useApp();
   const rows = useMemo(() => {
     const map = new Map<string, { nome: string; cnpj: string; tipo: string; mes: number; ano: number; notas: number }>();
-    for (const n of mergeNotes(notas)) {
+    for (const n of notas) {
       const fiscal = accountingMonth(n);
       if (fiscal === null) continue;
       const key = supplierKey(n.emitente);
-      const r = map.get(key) ?? { nome: n.emitente, cnpj: n.cnpj, tipo: isNetfoods(n.emitente) ? "Netfoods" : "Mantimentos", mes: 0, ano: 0, notas: 0 };
+      const tipo = costType(n);
+      const r = map.get(key) ?? { nome: n.emitente, cnpj: n.cnpj, tipo, mes: 0, ano: 0, notas: 0 };
+      if (r.tipo !== tipo) r.tipo = "Misto";
       r.ano += n.valorTotal;
       if (fiscal === month) { r.mes += n.valorTotal; r.notas++; }
       if (n.cnpj) r.cnpj = n.cnpj;

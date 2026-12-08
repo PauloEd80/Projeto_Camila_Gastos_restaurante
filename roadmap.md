@@ -16,8 +16,8 @@
 - [x] Testar regras e conferir os fluxos de importação e lançamento no navegador.
 
 # Gestão integrada de lançamentos
-- [ ] Centralizar notas da planilha, XML e manuais com persistência local e restauração da origem.
-- [ ] Criar inclusão e edição completas, com itens dinâmicos ou apenas valor total.
-- [ ] Excluir com confirmação e recalcular dashboard, consolidado, fornecedores, rateio e produtos.
-- [ ] Disponibilizar lançamentos e parâmetros mensais no Dashboard e na Visão Anual.
-- [ ] Testar regras e conferir os fluxos integrados no navegador.
+- [x] Centralizar notas da planilha, XML e manuais com persistência local e restauração da origem.
+- [x] Criar inclusão e edição completas, com itens dinâmicos ou apenas valor total.
+- [x] Excluir com confirmação e recalcular dashboard, consolidado, fornecedores, rateio e produtos.
+- [x] Disponibilizar lançamentos e parâmetros mensais no Dashboard e na Visão Anual.
+- [x] Testar regras e conferir os fluxos integrados no navegador.

@@ -5,7 +5,7 @@ import { Kpi } from "@/routes/index";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useApp } from "@/lib/store";
-import { MONTHS, brl, pct, nonnegativeInteger } from "@/lib/data";
+import { MONTHS, brl, pct } from "@/lib/data";
 import { EDITABLE_MONTHS, yearRows, yearSummary, type YearRow } from "@/lib/anual";
 
 export const Route = createFileRoute("/anual")({
@@ -23,14 +23,14 @@ export const Route = createFileRoute("/anual")({
 const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
 function Anual() {
-  const { notas, workforce, closings, setClosing, setHead, setDays } = useApp();
+  const { notas, workforce, closings, setClosing, setTotalHeads, setDays } = useApp();
   const rows = yearRows(notas, workforce, closings);
   const s = yearSummary(rows);
   const share = (v: number) => (s.total ? pct(v / s.total) : "—");
   const lines: { label: string; key: keyof YearRow; fmt: (v: number) => string; total: number; edit?: "netfoods" | "mantimentos" | "colaboradores" | "diasUteis" }[] = [
     { label: "Custo Total (R$)", key: "total", fmt: brl, total: s.total },
-    { label: "Custo Netfoods (R$)", key: "netfoods", fmt: brl, total: s.netfoods, edit: "netfoods" },
-    { label: "Custo Mantimentos (R$)", key: "mantimentos", fmt: brl, total: s.mantimentos, edit: "mantimentos" },
+    { label: "Custo Netfoods (R$)", key: "netfoods", fmt: brl, total: s.netfoods },
+    { label: "Custo Mantimentos (R$)", key: "mantimentos", fmt: brl, total: s.mantimentos },
     { label: "Número de Colaboradores", key: "colaboradores", fmt: num, total: s.colaboradores, edit: "colaboradores" },
     { label: "Dias Úteis", key: "diasUteis", fmt: num, total: s.diasUteis, edit: "diasUteis" },
     { label: "Gasto por Colaborador / Mês (R$)", key: "porMes", fmt: brl, total: s.porMes },
@@ -39,16 +39,10 @@ function Anual() {
   const editCell = (r: YearRow, edit: NonNullable<(typeof lines)[number]["edit"]>) => {
     const value = r[edit];
     const onChange = (v: number) => {
-      if (edit === "netfoods" || edit === "mantimentos") setClosing(r.month, { [edit]: Math.max(0, Number.isFinite(v) ? v : 0) });
-      else if (edit === "diasUteis") setDays(r.month, v);
-      else {
-        // Ajusta o total do mês no maior setor, preservando os demais.
-        const heads = workforce(r.month).heads;
-        const i = heads.reduce((mi, n, j) => (n > (heads[mi] ?? 0) ? j : mi), 0);
-        setHead(r.month, i, (heads[i] ?? 0) + nonnegativeInteger(v) - r.colaboradores);
-      }
+      if (edit === "diasUteis") setDays(r.month, v);
+      else setTotalHeads(r.month, v);
     };
-    return <Input aria-label={`${edit} ${MONTHS[r.month]}`} type="number" min={0} step={edit.startsWith("m") || edit === "netfoods" ? 0.01 : 1} className="h-8 w-28 text-right" value={Math.round(value * 100) / 100} onChange={(e) => onChange(Number(e.target.value))} />;
+    return <Input aria-label={`${edit} ${MONTHS[r.month]}`} type="number" min={0} step={1} className="h-8 w-28 text-right" value={Math.round(value * 100) / 100} onChange={(e) => onChange(Number(e.target.value))} />;
   };
   return <>
     <PageHeader title="Visão Anual (Consolidado)" subtitle={`Exercício 2026 · ${s.meses} meses fechados considerados nos indicadores`} />
@@ -79,13 +73,13 @@ function Anual() {
           {lines.map((l) => <tr key={l.label} className="border-t">
             <th scope="row" className="sticky left-0 bg-card p-3 text-left font-medium">{l.label}</th>
             {rows.map((r) => <td key={r.month} className={`p-3 text-right tabular-nums ${r.fechado ? "" : "text-muted-foreground"}`}>
-              {l.edit && EDITABLE_MONTHS.includes(r.month) ? editCell(r, l.edit) : (r[l.key] as number) ? l.fmt(r[l.key] as number) : "—"}
+              {l.edit ? editCell(r, l.edit) : (r[l.key] as number) ? l.fmt(r[l.key] as number) : "—"}
             </td>)}
             <td className="bg-primary/10 p-3 text-right font-semibold tabular-nums">{l.fmt(l.total)}</td>
           </tr>)}
         </tbody>
       </table>
     </section>
-    <p className="mt-3 text-xs text-muted-foreground">Novembro e Dezembro entram no total apenas quando marcados como fechados. Valores em cinza ainda estão em aberto.</p>
+    <p className="mt-3 text-xs text-muted-foreground">Edite colaboradores e dias úteis em qualquer mês. Novembro e Dezembro entram no total apenas quando marcados como fechados; os custos vêm sempre das notas lançadas.</p>
   </>;
 }

@@ -11,8 +11,8 @@ export function yearRows(notas: NFe[], workforce: (m: number) => Workforce, clos
   return Array.from({ length: 12 }, (_, month) => {
     const a = monthlyAmounts(month, notas);
     const c = closings[month];
-    const netfoods = c?.netfoods ?? a.netfoods;
-    const mantimentos = c?.mantimentos ?? a.mantimentos;
+    const netfoods = a.netfoods;
+    const mantimentos = a.mantimentos;
     const total = Math.round((netfoods + mantimentos) * 100) / 100;
     const w = workforce(month);
     const colaboradores = w.heads.reduce((s, n) => s + n, 0);

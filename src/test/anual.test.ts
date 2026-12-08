@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { yearRows, yearSummary } from "@/lib/anual";
-import { getWorkforce } from "@/lib/data";
+import { getWorkforce, SHEET_NOTES } from "@/lib/data";
 
 describe("visão anual", () => {
-  const rows = yearRows([], (m) => getWorkforce(m), {});
+  const rows = yearRows(SHEET_NOTES, (m) => getWorkforce(m), {});
   const s = yearSummary(rows);
   it("consolida Jan–Out", () => {
     expect(s.meses).toBe(10);

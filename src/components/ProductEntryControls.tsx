@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApp } from "@/lib/store";
-import { brl, mergeNotes } from "@/lib/data";
+import { brl } from "@/lib/data";
 import { normalizeName, xmlPurchases } from "@/lib/precos";
 import { PRODUCT_COLUMNS, UNITS, decimal, parseProductDate, parseProductSheet, productDate, productTotal, purchaseKey, uniquePurchases, validatePurchase, type ProductPurchase } from "@/lib/produtos";
 import template from "@/assets/modelo-produtos.xlsx.asset.json";
@@ -40,7 +40,7 @@ export function ProductEntryControls() {
   const [items, setItems] = useState<Draft[]>([emptyItem()]);
   const base = useMemo(() => uniquePurchases([...products, ...(productsReplaceXml ? [] : xmlPurchases(notas, aliases))]), [products, productsReplaceXml, notas, aliases]);
   const keys = useMemo(() => new Set(base.map(purchaseKey)), [base]);
-  const suppliers = useMemo(() => [...new Set([...mergeNotes(notas).map((n) => n.emitente), ...products.map((p) => p.fornecedor)])].sort(), [notas, products]);
+  const suppliers = useMemo(() => [...new Set([...notas.map((n) => n.emitente), ...products.map((p) => p.fornecedor)])].sort(), [notas, products]);
   const macros = useMemo(() => [...new Set(base.map((p) => p.macro))].sort(), [base]);
   const eligible = preview?.rows.filter((p) => mode === "replace" || !keys.has(purchaseKey(p))) ?? [];
   const updateItem = (index: number, field: keyof Draft, value: string) => setItems((prev) => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));

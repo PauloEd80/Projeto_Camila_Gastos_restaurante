@@ -104,11 +104,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
+export function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: ReactNode }) {
   return (
-    <div className="mb-6">
-      <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div><h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">{title}</h1><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div>
+      {action}
     </div>
   );
 }

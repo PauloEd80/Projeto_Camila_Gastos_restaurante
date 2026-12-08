@@ -68,13 +68,14 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Monta o histórico de preços por produto a partir das NF-e importadas. */
 export function xmlPurchases(notas: NFe[], aliases: Record<string, string>): ProductPurchase[] {
-  return notas.flatMap((n) => n.itens.map((i) => ({ fornecedor: n.emitente, notaFiscal: n.numero, emissao: n.dataEmissao.slice(0, 10), descricao: i.descricao, marca: "Não se aplica", macro: canonicalKey(i.descricao, aliases), unidade: i.unidade === "UN" ? "Unidade" : i.unidade, quantidade: i.quantidade, valorUnitario: i.valorUnitario, valorTotal: i.valorTotal })));
+  return notas.flatMap((n) => n.itens.map((i) => ({ fornecedor: n.emitente, notaFiscal: n.numero, emissao: n.dataEmissao.slice(0, 10), descricao: i.descricao, marca: i.marca || "Não se aplica", macro: canonicalKey(i.macro ?? i.descricao, aliases), unidade: i.unidade === "UN" ? "Unidade" : i.unidade, quantidade: i.quantidade, valorUnitario: i.valorUnitario, valorTotal: i.valorTotal })));
 }
 
 export function buildProductHistory(notas: NFe[], aliases: Record<string, string>, records: ProductPurchase[] = [], replaceXml = false): ProdutoHistorico[] {
   const map = new Map<string, { nome: string; categoria: Category; unidade: string; compras: Compra[] }>();
 
-  const purchases = uniquePurchases([...records, ...(replaceXml ? [] : xmlPurchases(notas, aliases))]);
+  const invoiceRecords = xmlPurchases(notas.filter((n) => !replaceXml || n.origem === "manual"), aliases);
+  const purchases = uniquePurchases([...records, ...invoiceRecords]);
   for (const i of purchases) {
       const key = JSON.stringify([canonicalKey(i.macro, aliases), normalizeName(i.unidade)]);
       const entry = map.get(key) ?? { nome: i.macro.trim(), categoria: classify(i.descricao, ""), unidade: i.unidade, compras: [] };

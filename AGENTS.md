@@ -28,7 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
-- Keep uploaded workbook records in a source-controlled extracted JSON and derive financial views through data.ts; browser-local XMLs remain in the shared store. Why: the supplied historical dataset replaces all demonstrations without adding backend persistence.
+- Keep uploaded workbook records in source-controlled extracted JSON and one browser-local ledger in the shared store; derive every financial view from that ledger, including manual notes and XML enrichments. Why: additions, edits and deletions must recalculate every screen without duplicating the supplied history.
 - Resolve monthly workforce through the shared store for summaries and invoice allocation, retaining browser-local overrides by month; never infer missing historical staffing. Why: edits must stay consistent across screens without inventing company data.
 - Use one shared allocation table and fiscal emission dates for invoice allocation; close currency rounding through allocate. Why: monthly and invoice views must apply the same accounting rule independent of the active filter.
 - Use workbook tab months for historical spending, retain original emission/competence/due dates, and enrich matching supplier-and-number rows with XML items without adding their amounts again. Why: spending must reconcile with the workbook even when fiscal dates differ or source rows repeat.

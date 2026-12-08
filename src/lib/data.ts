@@ -80,32 +80,38 @@ export const isNetfoods = (name: string) => supplierKey(name).includes("NETFOODS
 export const accountingMonth = (n: Pick<NFe, "dataEmissao" | "mesLancamento">) => n.mesLancamento ?? invoiceMonth(n.dataEmissao);
 
 /** Attach XML items to existing sheet entries, retaining their accounting month and original amount. */
-export function mergeNotes(imported: NFe[]): NFe[] {
-  const result = SHEET_NOTES.map((n) => ({ ...n }));
+export function mergeNotes(imported: NFe[], base: NFe[] = SHEET_NOTES): NFe[] {
+  const result = base.map((n) => ({ ...n }));
   for (const n of imported) {
     const matches = result.filter((s) => s.origem === "planilha" && s.numero === n.numero && supplierKey(s.emitente) === supplierKey(n.emitente));
-    if (matches.length) {
+    if (matches.length && n.origem !== "manual") {
       for (const s of matches) {
         s.itens = n.itens;
         s.cnpj = n.cnpj;
         s.dataEmissao = n.dataEmissao;
         s.xmlId = n.id;
       }
-    } else result.push(n);
+    } else {
+      const existing = result.findIndex((s) => s.id === n.id);
+      if (existing >= 0) result[existing] = n;
+      else result.push(n);
+    }
   }
   return result;
 }
 
-export function monthlyAmounts(month: number, notas: NFe[]) {
-  const all = mergeNotes(notas).filter((n) => accountingMonth(n) === month);
-  const netfoods = all.filter((n) => isNetfoods(n.emitente)).reduce((s, n) => s + n.valorTotal, 0);
-  const mantimentos = all.filter((n) => !isNetfoods(n.emitente)).reduce((s, n) => s + n.valorTotal, 0);
+export type CostNote = Pick<NFe, "dataEmissao" | "valorTotal"> & Partial<Pick<NFe, "mesLancamento" | "emitente" | "tipoCusto">>;
+export const costType = (n: Pick<NFe, "emitente"> & Partial<Pick<NFe, "tipoCusto">>) => n.tipoCusto ?? (isNetfoods(n.emitente) ? "Netfoods" : "Mantimentos");
+
+export function monthlyAmounts(month: number, notas: CostNote[]) {
+  const all = notas.filter((n) => accountingMonth(n) === month);
+  const netfoods = all.filter((n) => costType({ emitente: n.emitente ?? "", ...(n.tipoCusto ? { tipoCusto: n.tipoCusto } : {}) }) === "Netfoods").reduce((s, n) => s + n.valorTotal, 0);
+  const mantimentos = all.filter((n) => costType({ emitente: n.emitente ?? "", ...(n.tipoCusto ? { tipoCusto: n.tipoCusto } : {}) }) === "Mantimentos").reduce((s, n) => s + n.valorTotal, 0);
   return { netfoods, mantimentos };
 }
 
-export function monthlyCost(month: number, notas: Pick<NFe, "dataEmissao" | "valorTotal">[]) {
-  const imported = notas.map((n) => ({ id: "", arquivo: "", numero: "", emitente: "", cnpj: "", itens: [], ...n }));
-  const amounts = monthlyAmounts(month, imported);
+export function monthlyCost(month: number, notas: CostNote[]) {
+  const amounts = monthlyAmounts(month, notas);
   return Math.round((amounts.netfoods + amounts.mantimentos) * 100) / 100;
 }
 
