@@ -21,3 +21,9 @@
 - [x] Excluir com confirmação e recalcular dashboard, consolidado, fornecedores, rateio e produtos.
 - [x] Disponibilizar lançamentos e parâmetros mensais no Dashboard e na Visão Anual.
 - [x] Testar regras e conferir os fluxos integrados no navegador.
+# Competência e histórico por nota
+- [ ] Importar/mesclar e exportar a aba Gasto por fornecedor, com prévia e histórico.
+- [ ] Tornar competência obrigatória e usar exclusivamente seu mês nos cálculos.
+- [ ] Criar Rateio por Competência, novos meses, cópia de efetivo e escolha de recálculo.
+- [ ] Gravar rateio por NF, exibir detalhes e exportar competência.
+- [ ] Testar regras e validar fluxos no navegador.

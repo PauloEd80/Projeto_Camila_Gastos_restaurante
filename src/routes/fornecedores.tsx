@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/AppShell";
 import { useApp } from "@/lib/store";
 import { MONTHS, brl, pct, accountingMonth, supplierKey, costType } from "@/lib/data";
+import { SupplierSheetControls } from "@/components/SupplierSheetControls";
 import { formatCnpj } from "@/lib/nfe";
 
 export const Route = createFileRoute("/fornecedores")({
@@ -46,6 +47,7 @@ function Fornecedores() {
   return (
     <>
       <PageHeader title="Despesas por Fornecedor" subtitle={`Planilha de despesas · ${MONTHS[month]}/2026 e acumulado 2026`} />
+      <div className="mb-6"><SupplierSheetControls /></div>
       <Card className="shadow-soft">
         <CardHeader><CardTitle className="font-display">Ranking do mês</CardTitle><CardDescription>Total: {brl(total)}</CardDescription></CardHeader>
         <CardContent className="h-80">

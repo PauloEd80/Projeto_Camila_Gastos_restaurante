@@ -15,6 +15,7 @@ import { Route as CentrosCustoRouteImport } from './routes/centros-custo'
 import { Route as FornecedoresRouteImport } from './routes/fornecedores'
 import { Route as NfeRouteImport } from './routes/nfe'
 import { Route as PrecosRouteImport } from './routes/precos'
+import { Route as RateioCompetenciaRouteImport } from './routes/rateio-competencia'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const PrecosRoute = PrecosRouteImport.update({
   path: '/precos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RateioCompetenciaRoute = RateioCompetenciaRouteImport.update({
+  id: '/rateio-competencia',
+  path: '/rateio-competencia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/fornecedores': typeof FornecedoresRoute
   '/nfe': typeof NfeRoute
   '/precos': typeof PrecosRoute
+  '/rateio-competencia': typeof RateioCompetenciaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/fornecedores': typeof FornecedoresRoute
   '/nfe': typeof NfeRoute
   '/precos': typeof PrecosRoute
+  '/rateio-competencia': typeof RateioCompetenciaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +79,27 @@ export interface FileRoutesById {
   '/fornecedores': typeof FornecedoresRoute
   '/nfe': typeof NfeRoute
   '/precos': typeof PrecosRoute
+  '/rateio-competencia': typeof RateioCompetenciaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/anual' | '/centros-custo' | '/fornecedores' | '/nfe' | '/precos'
+    | '/'
+    | '/anual'
+    | '/centros-custo'
+    | '/fornecedores'
+    | '/nfe'
+    | '/precos'
+    | '/rateio-competencia'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/anual' | '/centros-custo' | '/fornecedores' | '/nfe' | '/precos'
+  to:
+    | '/'
+    | '/anual'
+    | '/centros-custo'
+    | '/fornecedores'
+    | '/nfe'
+    | '/precos'
+    | '/rateio-competencia'
   id:
     | '__root__'
     | '/'
@@ -86,6 +108,7 @@ export interface FileRouteTypes {
     | '/fornecedores'
     | '/nfe'
     | '/precos'
+    | '/rateio-competencia'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,6 +118,7 @@ export interface RootRouteChildren {
   FornecedoresRoute: typeof FornecedoresRoute
   NfeRoute: typeof NfeRoute
   PrecosRoute: typeof PrecosRoute
+  RateioCompetenciaRoute: typeof RateioCompetenciaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrecosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rateio-competencia': {
+      id: '/rateio-competencia'
+      path: '/rateio-competencia'
+      fullPath: '/rateio-competencia'
+      preLoaderRoute: typeof RateioCompetenciaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -151,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   FornecedoresRoute: FornecedoresRoute,
   NfeRoute: NfeRoute,
   PrecosRoute: PrecosRoute,
+  RateioCompetenciaRoute: RateioCompetenciaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

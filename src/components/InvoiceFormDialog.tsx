@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApp } from "@/lib/store";
-import { brl, isNetfoods } from "@/lib/data";
+import { brl, isNetfoods, noteCompetence, normalizeCompetence } from "@/lib/data";
 import { classify, type NFe, type NFeItem } from "@/lib/nfe";
 import { decimal, parseProductDate, productTotal, UNITS } from "@/lib/produtos";
 
@@ -36,6 +36,7 @@ export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Pr
   const [numero, setNumero] = useState("");
   const [fornecedor, setFornecedor] = useState("");
   const [emissao, setEmissao] = useState("");
+  const [competencia, setCompetencia] = useState("");
   const [vencimento, setVencimento] = useState("");
   const [tipoCusto, setTipoCusto] = useState<"Netfoods" | "Mantimentos">("Mantimentos");
   const [semItens, setSemItens] = useState(false);
@@ -53,6 +54,7 @@ export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Pr
     setNumero(note?.numero ?? "");
     setFornecedor(note?.emitente ?? "");
     setEmissao(note?.dataEmissao.slice(0, 10) ?? `2026-${String(defaultMonth + 1).padStart(2, "0")}-01`);
+    setCompetencia(note ? noteCompetence(note) ?? "" : `2026.${String(defaultMonth + 1).padStart(2, "0")}`);
     setVencimento(note?.vencimento?.slice(0, 10) ?? "");
     setTipoCusto(note?.tipoCusto ?? (note && isNetfoods(note.emitente) ? "Netfoods" : "Mantimentos"));
     setSemItens(note ? note.itens.length === 0 : false);
@@ -71,7 +73,8 @@ export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Pr
   function validateHeader() {
     if (!numero.trim()) return "Informe o número da nota fiscal.";
     if (!fornecedor.trim()) return "Informe o fornecedor.";
-    if (!parseProductDate(emissao) || invoiceYear(emissao) !== 2026) return "Informe uma data de emissão válida em 2026.";
+    if (!parseProductDate(emissao)) return "Informe uma data de emissão válida.";
+    if (!normalizeCompetence(competencia)) return "Informe a Competência no formato AAAA.MM.";
     if (vencimento && !parseProductDate(vencimento)) return "Informe uma data de vencimento válida.";
     return "";
   }
@@ -108,12 +111,12 @@ export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Pr
       valorTotal: semItens ? Math.round(decimal(total) * 100) / 100 : itemsTotal,
       itens: savedItems, origem, tipoCusto,
       ...(origem === "planilha" && note?.mesLancamento !== undefined ? { mesLancamento: note.mesLancamento } : {}),
-      ...(note?.competencia ? { competencia: note.competencia } : {}),
+      competencia,
       ...(vencimento ? { vencimento: `${vencimento}T00:00:00` } : {}),
       ...(note?.xmlId ? { xmlId: note.xmlId } : {}),
       ...(note?.avisos?.length ? { avisos: note.avisos.filter((a) => !a.startsWith("Data")) } : {}),
     };
-    if (note) updateNota(saved); else addNotas([saved]);
+    if (note && notas.some(n => n.id === note.id)) updateNota(saved); else addNotas([saved]);
     toast.success(note ? "Nota atualizada em todas as telas." : "Custo lançado em todas as telas.");
     onOpenChange(false);
   }
@@ -131,18 +134,19 @@ export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Pr
         </div>
         {step === 1 ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-1 text-sm font-medium">Número da Nota Fiscal<Input autoFocus value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Ex.: 12345" /></label>
+            <label className="space-y-1 text-sm font-medium">NF<Input autoFocus value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Ex.: 12345" /></label>
             <label className="space-y-1 text-sm font-medium">Fornecedor<Input list="invoice-suppliers" value={fornecedor} onChange={(e) => { const value = e.target.value; setFornecedor(value); if (isNetfoods(value)) setTipoCusto("Netfoods"); }} placeholder="Buscar ou digitar novo fornecedor" autoComplete="off" /></label>
             <datalist id="invoice-suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
-            <label className="space-y-1 text-sm font-medium">Data de Emissão<Input type="date" min="2026-01-01" max="2026-12-31" value={emissao} onChange={(e) => setEmissao(e.target.value)} /></label>
-            <label className="space-y-1 text-sm font-medium">Data de Vencimento (opcional)<Input type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} /></label>
+            <label className="space-y-1 text-sm font-medium">Emissão<Input type="date" value={emissao} onChange={(e) => setEmissao(e.target.value)} /></label>
+            <label className="space-y-1 text-sm font-medium">Vencimento<Input type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} /></label>
+            <label className="space-y-1 text-sm font-medium">Competência<Input aria-label="Competência" required placeholder="2026.10" value={competencia} onChange={(e) => setCompetencia(e.target.value)} /></label>
             <div className="space-y-1 text-sm font-medium sm:col-span-2">Classificação<Select value={tipoCusto} onValueChange={(v) => setTipoCusto(v as "Netfoods" | "Mantimentos")}><SelectTrigger aria-label="Classificação da nota"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Mantimentos">Mantimentos</SelectItem><SelectItem value="Netfoods">Netfoods</SelectItem></SelectContent></Select></div>
           </div>
         ) : (
           <div className="space-y-4">
             <label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={semItens} onCheckedChange={(checked) => { setSemItens(checked === true); setError(""); }} />Lançar apenas o valor total da NF (sem detalhar itens)</label>
             {semItens ? (
-              <label className="block max-w-xs space-y-1 text-sm font-medium">Valor Total da NF (R$)<Input autoFocus inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="0,00" /></label>
+              <label className="block max-w-xs space-y-1 text-sm font-medium">Valor (R$)<Input autoFocus inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="0,00" /></label>
             ) : (
               <>
                 <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Produtos</h3><Button type="button" variant="outline" size="sm" onClick={() => setItens((prev) => [...prev, emptyItem()])}><Plus className="mr-1 size-4" />Adicionar Produto</Button></div>
@@ -181,6 +185,3 @@ export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Pr
   );
 }
 
-function invoiceYear(date: string) {
-  return Number(date.slice(0, 4));
-}

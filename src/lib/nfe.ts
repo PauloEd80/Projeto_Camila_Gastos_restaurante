@@ -28,6 +28,8 @@ export interface NFe {
   avisos?: string[];
   xmlId?: string;
   tipoCusto?: "Netfoods" | "Mantimentos";
+  rateio?: { codigo: string; setor: string; colaboradores: number; valor: number }[];
+  rateioGravadoEm?: string;
 }
 
 const RULES: [Category, RegExp][] = [

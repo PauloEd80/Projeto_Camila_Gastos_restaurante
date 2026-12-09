@@ -3,10 +3,10 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export function AllocationTable({ total, heads, onHeadChange }: { total: number; heads: number[]; onHeadChange?: (index: number, value: number) => void }) {
+export function AllocationTable({ total, heads, onHeadChange, savedValues }: { total: number; heads: number[]; savedValues?: number[]; onHeadChange?: (index: number, value: number) => void }) {
   const centers = COST_CENTERS.map((c, index) => ({ ...c, index, colaboradores: heads[index] ?? 0 }));
   const totalHeads = centers.reduce((sum, c) => sum + c.colaboradores, 0);
-  const values = allocate(total, centers);
+  const values = savedValues ?? allocate(total, centers);
   const rows = centers.map((c, i) => ({ ...c, value: values[i] ?? 0 })).sort((a, b) => b.value - a.value || b.colaboradores - a.colaboradores || a.codigo.localeCompare(b.codigo));
   return (
     <Table className="min-w-[680px]">

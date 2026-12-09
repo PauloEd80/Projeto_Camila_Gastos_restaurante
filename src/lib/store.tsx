@@ -1,9 +1,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { NFe } from "./nfe";
-import { getWorkforce, mergeNotes, nonnegativeInteger, type Workforce } from "./data";
+import { getWorkforce, mergeNotes, nonnegativeInteger, noteCompetence, type Workforce } from "./data";
 import { uniquePurchases, type ProductPurchase } from "./produtos";
 
+import { competenceWorkforce, snapshotNote, saveWorkforceNotes } from "./competencia";
+import { reconcileSuppliers, type SupplierMonth } from "./fornecedor-planilha";
+
+export interface SupplierImport { arquivo: string; data: string; rows: SupplierMonth[] }
 interface Ctx {
+  competenceWorkforce: (key: string) => Workforce;
+  saveWorkforce: (key: string, w: Workforce, recalculate: boolean) => void;
+  competenceKeys: string[];
+  supplierImports: SupplierImport[];
+  importSuppliers: (rows: SupplierMonth[], arquivo: string) => void;
   month: number;
   setMonth: (m: number) => void;
   notas: NFe[];
@@ -34,16 +43,19 @@ const CLOSING_KEY = "rc-closings-2026";
 const PRODUCT_KEY = "rc-products-2026";
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const [supplierImports, setSupplierImports] = useState<SupplierImport[]>([]);
   const [month, setMonth] = useState(9);
   const [notas, setNotas] = useState<NFe[]>(() => mergeNotes([]));
   const [aliases, setAliases] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
-  const [workforces, setWorkforces] = useState<Partial<Record<number, Workforce>>>({});
+  const [workforces, setWorkforces] = useState<Partial<Record<string, Workforce>>>({});
   const [closings, setClosings] = useState<Partial<Record<number, Closing>>>({});
   const [productBase, setProductBase] = useState<{ rows: ProductPurchase[]; replaceXml: boolean }>({ rows: [], replaceXml: false });
 
   useEffect(() => {
     try {
+      const rawImport = localStorage.getItem("rc-supplier-imports-2026");
+      if (rawImport) setSupplierImports(JSON.parse(rawImport));
       const rawLedger = localStorage.getItem(LEDGER_KEY);
       const legacy = localStorage.getItem(LEGACY_KEY);
       if (rawLedger) {
@@ -62,18 +74,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const rawProducts = localStorage.getItem(PRODUCT_KEY);
       if (rawProducts) setProductBase(JSON.parse(rawProducts));
     } catch {}
+    setNotas(prev => prev.map(n => n.rateio ? n : snapshotNote(n, competenceWorkforce(noteCompetence(n) ?? "", JSON.parse(localStorage.getItem(WORKFORCE_KEY) ?? "{}")))));
     setLoaded(true);
   }, []);
 
   useEffect(() => {
     if (loaded) {
+      localStorage.setItem("rc-supplier-imports-2026", JSON.stringify(supplierImports));
       localStorage.setItem(LEDGER_KEY, JSON.stringify(notas));
       localStorage.setItem(ALIAS_KEY, JSON.stringify(aliases));
       localStorage.setItem(WORKFORCE_KEY, JSON.stringify(workforces));
       localStorage.setItem(CLOSING_KEY, JSON.stringify(closings));
       localStorage.setItem(PRODUCT_KEY, JSON.stringify(productBase));
     }
-  }, [notas, aliases, workforces, closings, productBase, loaded]);
+  }, [notas, aliases, workforces, closings, productBase, supplierImports, loaded]);
 
   const setTotalHeads = (month: number, value: number) => setWorkforces((prev) => {
     const current = getWorkforce(month, prev);
@@ -85,10 +99,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <C.Provider value={{
       month, setMonth, notas,
-      addNotas: (incoming) => setNotas((prev) => mergeNotes(incoming, prev)),
-      updateNota: (note) => setNotas((prev) => prev.map((n) => n.id === note.id ? note : n)),
+      competenceWorkforce: key => competenceWorkforce(key, workforces),
+      competenceKeys: [...new Set([...Array.from({ length: 12 }, (_, m) => `2026.${String(m + 1).padStart(2, "0")}`), ...Object.keys(workforces).filter(k => k.includes(".")), ...notas.map(n => noteCompetence(n)).filter((k): k is string => !!k)])].sort(),
+      saveWorkforce: (key, w, recalculate) => {
+        setWorkforces(prev => ({ ...prev, [key.startsWith("2026.") ? Number(key.slice(5)) - 1 : key]: w }));
+        setNotas(prev => saveWorkforceNotes(prev, key, w, recalculate));
+      },
+      supplierImports,
+      importSuppliers: (rows, arquivo) => {
+        setNotas(prev => reconcileSuppliers(rows, prev).map(n => n.rateio ? n : snapshotNote(n, competenceWorkforce(noteCompetence(n) ?? "", workforces))));
+        setSupplierImports(prev => [...prev, { rows, arquivo, data: new Date().toISOString() }]);
+      },
+      addNotas: (incoming) => setNotas((prev) => mergeNotes(incoming.map(n => snapshotNote(n, competenceWorkforce(noteCompetence(n) ?? "", workforces))), prev)),
+      updateNota: (note) => setNotas((prev) => prev.map((n) => n.id === note.id ? (n.valorTotal === note.valorTotal && noteCompetence(n) === noteCompetence(note) ? { ...note, ...(n.rateio ? { rateio: n.rateio, rateioGravadoEm: n.rateioGravadoEm ?? "" } : {}) } : snapshotNote(note, competenceWorkforce(noteCompetence(note) ?? "", workforces))) : n)),
       removeNota: (id) => setNotas((prev) => prev.filter((n) => n.id !== id)),
-      resetData: () => { setNotas(mergeNotes([])); setWorkforces({}); setClosings({}); setAliases({}); setProductBase({ rows: [], replaceXml: false }); },
+      resetData: () => { setNotas(mergeNotes([]).map(n => snapshotNote(n, competenceWorkforce(noteCompetence(n) ?? "", {})))); setWorkforces({}); setSupplierImports([]); setClosings({}); setAliases({}); setProductBase({ rows: [], replaceXml: false }); },
       products: productBase.rows,
       productsReplaceXml: productBase.replaceXml,
       saveProducts: (rows, replace) => setProductBase((prev) => ({ rows: uniquePurchases(replace ? rows : [...prev.rows, ...rows]), replaceXml: replace || prev.replaceXml })),

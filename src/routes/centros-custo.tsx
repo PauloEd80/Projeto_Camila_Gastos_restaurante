@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/AppShell";
 import { AllocationTable } from "@/components/AllocationTable";
 import { useApp } from "@/lib/store";
-import { MONTHS, brl, monthlyCost, costPerMeal } from "@/lib/data";
+import { MONTHS, brl, monthlyCost, costPerMeal, COST_CENTERS, accountingMonth } from "@/lib/data";
 
 export const Route = createFileRoute("/centros-custo")({
   head: () => ({ meta: [
@@ -35,7 +35,7 @@ function CentrosCusto() {
     {totalHeads === 0 && <p role="status" className="mb-4 text-sm text-destructive">Rateio indisponível: o total de colaboradores é zero.</p>}
     <section aria-label="Rateio por setor">
       <div className="mb-4"><h2 className="font-display text-lg font-semibold">Rateio por setor</h2><p className="mt-1 text-sm text-muted-foreground">Total do mês: {brl(total)} · Maior valor primeiro</p></div>
-      <AllocationTable total={total} heads={quadro.heads} onHeadChange={(i, value) => setHead(month, i, value)} />
+      <AllocationTable total={total} heads={quadro.heads} onHeadChange={(i, value) => setHead(month, i, value)} savedValues={COST_CENTERS.map(c => notas.filter(n => accountingMonth(n) === month).reduce((s, n) => s + (n.rateio?.find(r => r.codigo === c.codigo)?.valor ?? 0), 0))} />
     </section>
   </>;
 }

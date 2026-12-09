@@ -3,20 +3,20 @@ import { SHEET_NOTES, HISTORY, monthlyCost, monthlyAmounts, getWorkforce, mergeN
 import { buildProductHistory } from "@/lib/precos";
 
 describe("dados reais da planilha", () => {
-  it("preserva os 595 lançamentos e os totais de janeiro a novembro", () => {
+  it("preserva os 595 lançamentos e calcula os totais exclusivamente por competência", () => {
     expect(SHEET_NOTES).toHaveLength(595);
-    expect(HISTORY.map((h) => monthlyCost(h.month, SHEET_NOTES))).toEqual([89116.58,79876.70,69304.02,120340.27,74501.18,100224.64,88605.89,89417.42,87520.83,91960.83,37061.20,0]);
+    expect(HISTORY.map((h) => monthlyCost(h.month, SHEET_NOTES))).toEqual([88312.39,82901.07,67083.84,120340.27,74501.18,121017.80,67812.73,89417.42,87520.83,111186.53,17835.50,0]);
   });
   it("carrega os efetivos e dias úteis da origem sem preencher dezembro", () => {
     expect(HISTORY.map((h) => getWorkforce(h.month).heads.reduce((s,n) => s+n,0))).toEqual([205,195,191,195,195,198,195,192,184,185,184,0]);
     expect(HISTORY.map((h) => getWorkforce(h.month).diasUteis)).toEqual([20,17,22,20,20,20,21,21,21,21,19,22]);
     expect(getWorkforce(11).informado).toBe(false);
   });
-  it("mantém o lançamento de novembro separado da competência de outubro", () => {
+  it("aloca a NF 756 em outubro pela competência, não em novembro pelo lançamento", () => {
     const n = SHEET_NOTES.find((n) => n.numero === "756");
     expect(n?.competencia).toBe("2026-10-01T00:00:00");
-    expect(n && accountingMonth(n)).toBe(10);
-    expect(monthlyAmounts(10, SHEET_NOTES).netfoods).toBeCloseTo(19225.70, 2);
+    expect(n && accountingMonth(n)).toBe(9);
+    expect(monthlyAmounts(10, SHEET_NOTES).netfoods).toBe(0);
   });
   it("enriquece a nota com XML sem somar seu valor novamente", () => {
     const base = SHEET_NOTES.find((n) => n.numero === "756");
@@ -24,7 +24,7 @@ describe("dados reais da planilha", () => {
     const { origem, mesLancamento, ...fields } = base;
     const xml = {...fields, id: "xml-756", cnpj: "12345678901234", valorTotal: 19225.70};
     expect(mergeNotes([xml])).toHaveLength(595);
-    expect(monthlyCost(10, mergeNotes([xml]))).toBe(37061.20);
+    expect(monthlyCost(10, mergeNotes([xml]))).toBe(17835.50);
     expect(mergeNotes([xml]).find((n) => n.numero === "756")?.cnpj).toBe("12345678901234");
   });
   it("não inventa produtos, categorias ou CNPJs", () => {

@@ -15,6 +15,7 @@ const items = [
   { title: "Leitor de NF-e (XML)", url: "/nfe", icon: FileCode2 },
   { title: "Gastos por Produto", url: "/precos", icon: LineChart },
   { title: "Despesas por Fornecedor", url: "/fornecedores", icon: Truck },
+  { title: "Rateio por Competência", url: "/rateio-competencia", icon: CalendarDays },
   { title: "Setores & Centros de Custo", url: "/centros-custo", icon: Building2 },
 ] as const;
 

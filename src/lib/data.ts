@@ -77,7 +77,19 @@ export function invoiceMonth(date: string): number | null {
 
 export const supplierKey = (name: string) => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const isNetfoods = (name: string) => supplierKey(name).includes("NETFOODS");
-export const accountingMonth = (n: Pick<NFe, "dataEmissao" | "mesLancamento">) => n.mesLancamento ?? invoiceMonth(n.dataEmissao);
+export function normalizeCompetence(value: string | undefined): string | null {
+  const match = /^(\d{4})[.\-](0[1-9]|1[0-2])(?:$|[-T])/.exec(value ?? "");
+  return match ? `${match[1]}.${match[2]}` : null;
+}
+export function noteCompetence(n: Pick<NFe, "dataEmissao" | "mesLancamento" | "competencia">): string | null {
+  if (n.competencia) return normalizeCompetence(n.competencia);
+  // Legacy records are migrated once; new forms always require an explicit competence.
+  return n.mesLancamento !== undefined ? `2026.${String(n.mesLancamento + 1).padStart(2, "0")}` : normalizeCompetence(n.dataEmissao);
+}
+export const accountingMonth = (n: Pick<NFe, "dataEmissao" | "mesLancamento" | "competencia">) => {
+  const competence = noteCompetence(n);
+  return competence?.startsWith("2026.") ? Number(competence.slice(5)) - 1 : null;
+};
 
 /** Attach XML items to existing sheet entries, retaining their accounting month and original amount. */
 export function mergeNotes(imported: NFe[], base: NFe[] = SHEET_NOTES): NFe[] {
@@ -100,7 +112,7 @@ export function mergeNotes(imported: NFe[], base: NFe[] = SHEET_NOTES): NFe[] {
   return result;
 }
 
-export type CostNote = Pick<NFe, "dataEmissao" | "valorTotal"> & Partial<Pick<NFe, "mesLancamento" | "emitente" | "tipoCusto">>;
+export type CostNote = Pick<NFe, "dataEmissao" | "valorTotal"> & Partial<Pick<NFe, "mesLancamento" | "competencia" | "emitente" | "tipoCusto">>;
 export const costType = (n: Pick<NFe, "emitente"> & Partial<Pick<NFe, "tipoCusto">>) => n.tipoCusto ?? (isNetfoods(n.emitente) ? "Netfoods" : "Mantimentos");
 
 export function monthlyAmounts(month: number, notas: CostNote[]) {

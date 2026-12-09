@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/AppShell";
 import { useApp } from "@/lib/store";
 import { parseNFe, formatCnpj, type NFe } from "@/lib/nfe";
-import { CATEGORIES, brl, accountingMonth, invoiceMonth, MONTHS, costType } from "@/lib/data";
+import { CATEGORIES, brl, accountingMonth, noteCompetence, MONTHS, costType } from "@/lib/data";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CHART_COLORS } from "./index";
@@ -37,6 +37,7 @@ function NfePage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [pending, setPending] = useState<NFe[]>([]);
   const [editing, setEditing] = useState<NFe | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const monthNotes = useMemo(() => notas.filter((n) => accountingMonth(n) === month), [notas, month]);
@@ -48,10 +49,12 @@ function NfePage() {
     const ok: NFe[] = [];
     const errs: string[] = [];
     for (const f of Array.from(files)) {
-      if (!f.name.toLowerCase().endsWith(".xml")) { errs.push(`${f.name}: não é .xml`); continue; }
+      if (f.name.toLowerCase().endsWith(".pdf")) { ok.push({ id: `pdf-${crypto.randomUUID()}`, arquivo: f.name, numero: "", emitente: "", cnpj: "", dataEmissao: "", valorTotal: 0, itens: [], origem: "pdf" }); continue; }
+      if (!f.name.toLowerCase().endsWith(".xml")) { errs.push(`${f.name}: selecione XML ou PDF`); continue; }
       try { ok.push(parseNFe(await f.text(), f.name)); } catch (e) { errs.push(`${f.name}: ${(e as Error).message}`); }
     }
-    addNotas(ok);
+    const first = ok[0];
+    if (first) { setPending(ok.slice(1)); setEditing(first); setFormOpen(true); }
     setErrors(errs);
   }
 
@@ -63,7 +66,7 @@ function NfePage() {
   const total = monthNotes.reduce((s, n) => s + n.valorTotal, 0);
   const selected = visible.find((n) => n.id === sel) ?? visible[0];
   const fiscalMonth = selected ? accountingMonth(selected) : null;
-  const quadro = fiscalMonth === null ? null : workforce(fiscalMonth);
+  const quadro = selected?.rateio?.length ? { heads: selected.rateio.map(r => r.colaboradores), diasUteis: 0, informado: true } : fiscalMonth === null ? null : workforce(fiscalMonth);
   const openNew = () => { setEditing(null); setFormOpen(true); };
   const openEdit = (note: NFe) => { setEditing(note); setFormOpen(true); };
 
@@ -72,8 +75,8 @@ function NfePage() {
       <PageHeader title="Leitor e Análise de NF-e" subtitle={`Histórico integrado · ${MONTHS[month]}/2026`} action={<Button onClick={openNew}><Plus className="mr-2 size-4" />Incluir Nota Fiscal Manualmente</Button>} />
       <p className="mb-4 text-sm text-muted-foreground">Notas importadas e manuais alimentam automaticamente o <Link to="/precos" className="font-medium text-primary underline-offset-4 hover:underline">Controle de Gastos por Produto</Link> e todas as demais telas.</p>
       <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); void handle(e.dataTransfer.files); }} onClick={() => input.current?.click()} className={`cursor-pointer rounded-xl border-2 border-dashed p-10 text-center transition-colors ${drag ? "border-primary bg-accent" : "border-border bg-card hover:bg-muted"}`}>
-        <Upload className="mx-auto size-10 text-primary" /><p className="mt-3 font-display font-semibold">Arraste os arquivos XML aqui</p><p className="text-sm text-muted-foreground">ou clique para selecionar · múltiplos arquivos aceitos</p>
-        <input ref={input} type="file" accept=".xml,text/xml" multiple hidden onChange={(e) => { void handle(e.target.files); e.target.value = ""; }} />
+        <Upload className="mx-auto size-10 text-primary" /><p className="mt-3 font-display font-semibold">Arraste os arquivos XML ou PDF aqui</p><p className="text-sm text-muted-foreground">ou clique para selecionar · múltiplos arquivos aceitos</p>
+        <input ref={input} type="file" accept=".xml,.pdf,text/xml,application/pdf" multiple hidden onChange={(e) => { void handle(e.target.files); e.target.value = ""; }} />
       </div>
       {errors.length > 0 && <div className="mt-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{errors.map((e) => <div key={e} className="flex items-center gap-2"><AlertCircle className="size-4" />{e}</div>)}</div>}
 
@@ -83,10 +86,11 @@ function NfePage() {
           <CardContent>
             <div className="mb-4 grid gap-3 sm:grid-cols-2"><Input aria-label="Buscar nota ou fornecedor" placeholder="Buscar número da NF ou fornecedor" value={search} onChange={(e) => setSearch(e.target.value)} /><Select value={supplier} onValueChange={setSupplier}><SelectTrigger aria-label="Filtrar fornecedor"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os fornecedores</SelectItem>{suppliers.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
             {visible.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma nota encontrada com os filtros atuais.</p> : <div className="max-h-[32rem] overflow-auto"><Table>
-              <TableHeader><TableRow><TableHead>Nº</TableHead><TableHead>Emissão</TableHead><TableHead>Fornecedor</TableHead><TableHead>Categoria</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">Ações</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Nº</TableHead><TableHead>Emissão</TableHead><TableHead>Competência</TableHead><TableHead>Fornecedor</TableHead><TableHead>Categoria</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">Ações</TableHead></TableRow></TableHeader>
               <TableBody>{visible.map((n) => <TableRow key={n.id} onClick={() => setSel(n.id)} className={`cursor-pointer ${selected?.id === n.id ? "bg-accent" : ""}`}>
                 <TableCell className="font-medium">{n.numero}{Boolean(n.avisos?.length) && <AlertCircle aria-label="Registro com inconsistência" className="mt-1 size-4 text-destructive" />}</TableCell>
                 <TableCell className="whitespace-nowrap">{n.dataEmissao ? n.dataEmissao.slice(0, 10).split("-").reverse().join("/") : "Inconsistente"}</TableCell>
+                <TableCell>{noteCompetence(n)}</TableCell>
                 <TableCell><div>{n.emitente}</div><div className="text-xs text-muted-foreground">{n.cnpj ? formatCnpj(n.cnpj) : "CNPJ não informado"} · {originLabel(n)}</div></TableCell>
                 <TableCell><Badge variant={costType(n) === "Netfoods" ? "default" : "secondary"}>{costType(n)}</Badge></TableCell>
                 <TableCell className="text-right whitespace-nowrap">{brl(n.valorTotal)}</TableCell>
@@ -103,10 +107,10 @@ function NfePage() {
         {selected.avisos?.map((a) => <p key={a} role="status" className="mb-2 text-sm text-destructive">{a}{a.startsWith("Data") ? `: ${selected.emissaoOriginal}` : ""}</p>)}
         <Tabs defaultValue="itens" key={selected.id}><TabsList className="mb-4"><TabsTrigger value="itens">Itens</TabsTrigger><TabsTrigger value="rateio">Rateio por centro de custo</TabsTrigger></TabsList>
           <TabsContent value="itens">{selected.itens.length === 0 && <p className="mb-4 text-sm text-muted-foreground">Esta nota foi lançada apenas com o valor total, sem itens detalhados.</p>}<div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Descrição</TableHead><TableHead>Macro</TableHead><TableHead>Marca</TableHead><TableHead>Categoria</TableHead><TableHead className="text-right">Qtd</TableHead><TableHead className="text-right">Vl. unit.</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader><TableBody>{selected.itens.map((i, k) => <TableRow key={k}><TableCell>{i.descricao}</TableCell><TableCell>{i.macro || "—"}</TableCell><TableCell>{i.marca || "—"}</TableCell><TableCell><Badge variant="secondary">{i.categoria}</Badge></TableCell><TableCell className="text-right">{i.quantidade.toLocaleString("pt-BR")} {i.unidade}</TableCell><TableCell className="text-right">{brl(i.valorUnitario)}</TableCell><TableCell className="text-right font-medium">{brl(i.valorTotal)}</TableCell></TableRow>)}</TableBody></Table></div></TabsContent>
-          <TabsContent value="rateio">{quadro && fiscalMonth !== null ? <><p className="mb-4 text-sm text-muted-foreground">NF {selected.numero} · {MONTHS[fiscalMonth]}/2026 · {brl(selected.valorTotal)} · {quadro.heads.reduce((sum, n) => sum + n, 0)} colaboradores</p>{!quadro.heads.some((n) => n > 0) && <p role="status" className="mb-4 text-sm text-destructive">Rateio indisponível: quadro de pessoal não informado ou sem colaboradores no mês da nota.</p>}<AllocationTable total={selected.valorTotal} heads={quadro.heads} /></> : <p className="text-sm text-muted-foreground">Rateio indisponível: a nota precisa de uma data de emissão de 2026.</p>}</TabsContent>
+          <TabsContent value="rateio">{quadro ? <><p className="mb-4 text-sm text-muted-foreground">NF {selected.numero} · {selected ? noteCompetence(selected) : "—"} · {brl(selected.valorTotal)} · {quadro.heads.reduce((sum, n) => sum + n, 0)} colaboradores</p>{!quadro.heads.some((n) => n > 0) && <p role="status" className="mb-4 text-sm text-destructive">Rateio indisponível: quadro de pessoal não informado ou sem colaboradores no mês da nota.</p>}<AllocationTable total={selected.valorTotal} heads={selected.rateio?.map(r => r.colaboradores) ?? quadro.heads} savedValues={selected.rateio?.map(r => r.valor) ?? []} /></> : <p className="text-sm text-muted-foreground">Rateio indisponível: a nota precisa de competência e efetivo informado.</p>}</TabsContent>
         </Tabs>
       </CardContent></Card>}
-      <InvoiceFormDialog open={formOpen} onOpenChange={setFormOpen} note={editing} defaultMonth={month} />
+      <InvoiceFormDialog open={formOpen} onOpenChange={open => { setFormOpen(open); if (!open) { const next = pending[0]; if (next) { setPending(pending.slice(1)); setEditing(next); setTimeout(() => setFormOpen(true), 0); } } }} note={editing} defaultMonth={month} />
     </>
   );
 }
