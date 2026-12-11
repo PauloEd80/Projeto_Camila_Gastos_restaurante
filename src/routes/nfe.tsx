@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
-import { Upload, FileText, AlertCircle, Plus, Pencil, Eye } from "lucide-react";
+import { Upload, FileText, AlertCircle, Plus, Pencil, Eye, ReceiptText } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { CHART_COLORS } from "./index";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AllocationTable } from "@/components/AllocationTable";
 import { InvoiceFormDialog } from "@/components/InvoiceFormDialog";
+import { InvoiceAllocationMirror } from "@/components/InvoiceAllocationMirror";
 import { DeleteInvoiceButton } from "@/components/InvoiceActions";
 
 export const Route = createFileRoute("/nfe")({
@@ -39,7 +40,10 @@ function NfePage() {
   const [formOpen, setFormOpen] = useState(false);
   const [pending, setPending] = useState<NFe[]>([]);
   const [editing, setEditing] = useState<NFe | null>(null);
+  const [mirrorId, setMirrorId] = useState<string | null>(null);
+  const savedRef = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const mirrorNote = notas.find((note) => note.id === mirrorId) ?? null;
   const monthNotes = useMemo(() => notas.filter((n) => accountingMonth(n) === month), [notas, month]);
   const suppliers = useMemo(() => [...new Set(notas.map((n) => n.emitente))].sort((a, b) => a.localeCompare(b, "pt-BR")), [notas]);
   const visible = monthNotes.filter((n) => (supplier === "todos" || n.emitente === supplier) && `${n.numero} ${n.emitente}`.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")));
@@ -69,6 +73,13 @@ function NfePage() {
   const quadro = selected?.rateio?.length ? { heads: selected.rateio.map(r => r.colaboradores), diasUteis: 0, informado: true } : fiscalMonth === null ? null : workforce(fiscalMonth);
   const openNew = () => { setEditing(null); setFormOpen(true); };
   const openEdit = (note: NFe) => { setEditing(note); setFormOpen(true); };
+  const openPending = () => {
+    const next = pending[0];
+    if (!next) return;
+    setPending(pending.slice(1));
+    setEditing(next);
+    setTimeout(() => setFormOpen(true), 0);
+  };
 
   return (
     <>
@@ -94,7 +105,7 @@ function NfePage() {
                 <TableCell><div>{n.emitente}</div><div className="text-xs text-muted-foreground">{n.cnpj ? formatCnpj(n.cnpj) : "CNPJ não informado"} · {originLabel(n)}</div></TableCell>
                 <TableCell><Badge variant={costType(n) === "Netfoods" ? "default" : "secondary"}>{costType(n)}</Badge></TableCell>
                 <TableCell className="text-right whitespace-nowrap">{brl(n.valorTotal)}</TableCell>
-                <TableCell><div className="flex justify-end" onClick={(e) => e.stopPropagation()}><Button variant="ghost" size="icon" aria-label={`Visualizar itens da nota ${n.numero}`} onClick={() => setSel(n.id)}><Eye className="size-4" /></Button><Button variant="ghost" size="icon" aria-label={`Editar nota ${n.numero}`} onClick={() => openEdit(n)}><Pencil className="size-4" /></Button><DeleteInvoiceButton note={n} onDeleted={() => setSel(null)} /></div></TableCell>
+                <TableCell><div className="flex justify-end" onClick={(e) => e.stopPropagation()}><Button variant="ghost" size="icon" aria-label={`Visualizar itens da nota ${n.numero}`} onClick={() => setSel(n.id)}><Eye className="size-4" /></Button><Button variant="ghost" size="icon" aria-label={`Comprovante e rateio da nota ${n.numero}`} onClick={() => setMirrorId(n.id)}><ReceiptText className="size-4" /></Button><Button variant="ghost" size="icon" aria-label={`Editar nota ${n.numero}`} onClick={() => openEdit(n)}><Pencil className="size-4" /></Button><DeleteInvoiceButton note={n} onDeleted={() => setSel(null)} /></div></TableCell>
               </TableRow>)}</TableBody>
             </Table></div>}
           </CardContent>
@@ -110,7 +121,14 @@ function NfePage() {
           <TabsContent value="rateio">{quadro ? <><p className="mb-4 text-sm text-muted-foreground">NF {selected.numero} · {selected ? noteCompetence(selected) : "—"} · {brl(selected.valorTotal)} · {quadro.heads.reduce((sum, n) => sum + n, 0)} colaboradores</p>{!quadro.heads.some((n) => n > 0) && <p role="status" className="mb-4 text-sm text-destructive">Rateio indisponível: quadro de pessoal não informado ou sem colaboradores no mês da nota.</p>}<AllocationTable total={selected.valorTotal} heads={selected.rateio?.map(r => r.colaboradores) ?? quadro.heads} savedValues={selected.rateio?.map(r => r.valor) ?? []} /></> : <p className="text-sm text-muted-foreground">Rateio indisponível: a nota precisa de competência e efetivo informado.</p>}</TabsContent>
         </Tabs>
       </CardContent></Card>}
-      <InvoiceFormDialog open={formOpen} onOpenChange={open => { setFormOpen(open); if (!open) { const next = pending[0]; if (next) { setPending(pending.slice(1)); setEditing(next); setTimeout(() => setFormOpen(true), 0); } } }} note={editing} defaultMonth={month} />
+      <InvoiceFormDialog open={formOpen} onOpenChange={open => {
+        setFormOpen(open);
+        if (!open) {
+          if (savedRef.current) { savedRef.current = false; return; }
+          openPending();
+        }
+      }} onSaved={(id) => { savedRef.current = true; setMirrorId(id); }} note={editing} defaultMonth={month} />
+      <InvoiceAllocationMirror note={mirrorNote} onOpenChange={(open) => { if (!open) { setMirrorId(null); openPending(); } }} />
     </>
   );
 }

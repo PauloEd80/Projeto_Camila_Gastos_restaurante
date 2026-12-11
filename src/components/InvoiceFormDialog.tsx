@@ -26,11 +26,12 @@ const money = (value: number) => Number.isFinite(value) ? String(Math.round(valu
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSaved?: (noteId: string) => void;
   note?: NFe | null;
   defaultMonth: number;
 }
 
-export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Props) {
+export function InvoiceFormDialog({ open, onOpenChange, onSaved, note, defaultMonth }: Props) {
   const { notas, products, addNotas, updateNota } = useApp();
   const [step, setStep] = useState(1);
   const [numero, setNumero] = useState("");
@@ -117,6 +118,7 @@ export function InvoiceFormDialog({ open, onOpenChange, note, defaultMonth }: Pr
       ...(note?.avisos?.length ? { avisos: note.avisos.filter((a) => !a.startsWith("Data")) } : {}),
     };
     if (note && notas.some(n => n.id === note.id)) updateNota(saved); else addNotas([saved]);
+    onSaved?.(saved.id);
     toast.success(note ? "Nota atualizada em todas as telas." : "Custo lançado em todas as telas.");
     onOpenChange(false);
   }

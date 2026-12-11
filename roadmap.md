@@ -22,8 +22,14 @@
 - [x] Disponibilizar lançamentos e parâmetros mensais no Dashboard e na Visão Anual.
 - [x] Testar regras e conferir os fluxos integrados no navegador.
 # Competência e histórico por nota
-- [ ] Importar/mesclar e exportar a aba Gasto por fornecedor, com prévia e histórico.
-- [ ] Tornar competência obrigatória e usar exclusivamente seu mês nos cálculos.
-- [ ] Criar Rateio por Competência, novos meses, cópia de efetivo e escolha de recálculo.
-- [ ] Gravar rateio por NF, exibir detalhes e exportar competência.
+- [x] Importar/mesclar e exportar a aba Gasto por fornecedor, com prévia e histórico.
+- [x] Tornar competência obrigatória e usar exclusivamente seu mês nos cálculos.
+- [x] Criar Rateio por Competência, novos meses, cópia de efetivo e escolha de recálculo.
+- [x] Gravar rateio por NF, exibir detalhes e exportar competência.
 - [ ] Testar regras e validar fluxos no navegador.
+
+# Espelho de Rateio da Nota Fiscal
+- [x] Criar documento com cabeçalho, quatro colunas, total e resumo contábil.
+- [x] Abrir após lançamentos manuais, XML e PDF e pelo histórico de notas.
+- [x] Adicionar impressão/PDF, cópia para o ERP e edição da natureza sem mudar o histórico.
+- [x] Testar cálculos e validar os fluxos do espelho no navegador.

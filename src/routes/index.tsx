@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Wallet, ChefHat, ShoppingBasket, Users, Plus, Pencil } from "lucide-react";
+import { Wallet, ChefHat, ShoppingBasket, Users, Plus, Pencil, ReceiptText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/AppShell";
 import { InvoiceFormDialog } from "@/components/InvoiceFormDialog";
+import { InvoiceAllocationMirror } from "@/components/InvoiceAllocationMirror";
 import { DeleteInvoiceButton, RestoreDataButton } from "@/components/InvoiceActions";
 import { useApp } from "@/lib/store";
 import { CATEGORIES, HISTORY, MONTHS, brl, costPerMeal, pct, monthlyCost, monthlyAmounts, accountingMonth, costType } from "@/lib/data";
@@ -50,6 +51,8 @@ function Dashboard() {
   const { month, notas, workforce, setDays, setTotalHeads } = useApp();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<NFe | null>(null);
+  const [mirrorId, setMirrorId] = useState<string | null>(null);
+  const mirrorNote = notas.find((note) => note.id === mirrorId) ?? null;
   const base = HISTORY[month];
   if (!base) return null;
   const quadro = workforce(month);
@@ -120,13 +123,14 @@ function Dashboard() {
               <TableCell className="font-medium">{n.numero}</TableCell><TableCell>{n.emitente}</TableCell>
               <TableCell><Badge variant={costType(n) === "Netfoods" ? "default" : "secondary"}>{costType(n)}</Badge></TableCell>
               <TableCell className="text-right font-medium">{brl(n.valorTotal)}</TableCell>
-              <TableCell><div className="flex justify-end"><Button variant="ghost" size="icon" aria-label={`Editar nota ${n.numero}`} onClick={() => openEdit(n)}><Pencil className="size-4" /></Button><DeleteInvoiceButton note={n} /></div></TableCell>
+              <TableCell><div className="flex justify-end"><Button variant="ghost" size="icon" aria-label={`Comprovante e rateio da nota ${n.numero}`} onClick={() => setMirrorId(n.id)}><ReceiptText className="size-4" /></Button><Button variant="ghost" size="icon" aria-label={`Editar nota ${n.numero}`} onClick={() => openEdit(n)}><Pencil className="size-4" /></Button><DeleteInvoiceButton note={n} /></div></TableCell>
             </TableRow>)}</TableBody>
           </Table>
           {monthNotes.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nenhum lançamento neste mês. Use “Lançar Custo / Nota” para começar.</p>}
         </CardContent>
       </Card>
-      <InvoiceFormDialog open={formOpen} onOpenChange={setFormOpen} note={editing} defaultMonth={month} />
+      <InvoiceFormDialog open={formOpen} onOpenChange={setFormOpen} onSaved={setMirrorId} note={editing} defaultMonth={month} />
+      <InvoiceAllocationMirror note={mirrorNote} onOpenChange={(open) => { if (!open) setMirrorId(null); }} />
     </>
   );
 }

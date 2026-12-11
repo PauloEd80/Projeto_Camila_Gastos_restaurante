@@ -129,3 +129,42 @@
     color: var(--color-foreground);
   }
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body:has(.print-rateio) > *:not(.print-rateio) {
+    display: none !important;
+  }
+
+  .print-rateio {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: var(--card) !important;
+  }
+
+  .print-rateio .print-hidden,
+  .print-rateio > button {
+    display: none !important;
+  }
+
+  .print-rateio table {
+    min-width: 0 !important;
+    font-size: 9pt !important;
+  }
+
+  .print-rateio td,
+  .print-rateio th {
+    padding: 4px 7px !important;
+  }
+}
