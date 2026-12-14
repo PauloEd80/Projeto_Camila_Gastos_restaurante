@@ -136,6 +136,10 @@
     margin: 10mm;
   }
 
+  body:has(.print-rateio) {
+    background: var(--card) !important;
+  }
+
   body:has(.print-rateio) > *:not(.print-rateio) {
     display: none !important;
   }
@@ -146,6 +150,7 @@
     max-width: none !important;
     max-height: none !important;
     transform: none !important;
+    translate: 0 0 !important;
     overflow: visible !important;
     border: 0 !important;
     border-radius: 0 !important;
